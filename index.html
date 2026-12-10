@@ -1068,8 +1068,7 @@ function speak(text) {
   // Strip plan-related text — only speak the message, not task details
   var clean = text
     .replace(/I've organized your tasks.*$/s, "I've organized your tasks into a plan. Review it and approve when ready.")
-    .replace(/
-/g, ' ')
+    .replace(/\n/g, ' ')
     .trim();
 
   var utt = new SpeechSynthesisUtterance(clean);
