@@ -1152,26 +1152,53 @@ function stopListening() {
   }
 }
 
+var warnedNoVoice = false;
+
 function pickRomanianVoice() {
   var voices = window.speechSynthesis.getVoices() || [];
   var ro = voices.filter(function(v) { return /^ro([-_]|$)/i.test(v.lang); });
-  return ro.find(function(v) { return /Google|Natural|Neural|Online/i.test(v.name); }) || ro[0] || null;
+  // Prefer Edge "Natural" online voices, then Google, then anything Romanian
+  return ro.find(function(v) { return /Natural|Online/i.test(v.name); })
+      || ro.find(function(v) { return /Google/i.test(v.name); })
+      || ro[0] || null;
+}
+
+// Voices load asynchronously in Chrome/Edge: wait for them (max 1.5 s).
+function voicesReady() {
+  return new Promise(function(resolve) {
+    var have = window.speechSynthesis.getVoices();
+    if (have && have.length) return resolve();
+    var done = false;
+    function finish() { if (!done) { done = true; resolve(); } }
+    window.speechSynthesis.onvoiceschanged = finish;
+    setTimeout(finish, 1500);
+  });
 }
 
 function speak(text) {
   if (!window.speechSynthesis || !text) return;
-  window.speechSynthesis.cancel();
-
-  var clean = String(text).replace(/\s+/g, ' ').trim();
-  var utt = new SpeechSynthesisUtterance(clean);
-  utt.lang   = 'ro-RO';
-  utt.rate   = 1.0;
-  utt.pitch  = 1.0;
-  utt.volume = 1.0;
-
-  var voice = pickRomanianVoice();
-  if (voice) utt.voice = voice;
-  window.speechSynthesis.speak(utt);
+  voicesReady().then(function() {
+    var voice = pickRomanianVoice();
+    if (!voice) {
+      // No Romanian voice: speaking would sound like spelled-out letters. Say so once, stay silent.
+      if (!warnedNoVoice) {
+        warnedNoVoice = true;
+        var hint = document.querySelector('.input-hint');
+        if (hint) hint.textContent = 'Browserul nu are o voce în limba română, deci nu pot vorbi corect. Folosește Microsoft Edge sau instalează o voce românească în Windows (Setări → Oră și limbă → Vorbire).';
+        console.warn('No Romanian voice. Available:', window.speechSynthesis.getVoices().map(function(v){ return v.name + ' (' + v.lang + ')'; }));
+      }
+      return;
+    }
+    window.speechSynthesis.cancel();
+    var clean = String(text).replace(/\s+/g, ' ').trim();
+    var utt = new SpeechSynthesisUtterance(clean);
+    utt.lang   = voice.lang || 'ro-RO';
+    utt.voice  = voice;
+    utt.rate   = 1.0;
+    utt.pitch  = 1.0;
+    utt.volume = 1.0;
+    window.speechSynthesis.speak(utt);
+  });
 }
 
 // Voices load async in some browsers
