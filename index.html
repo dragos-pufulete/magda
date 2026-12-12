@@ -690,6 +690,25 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
 <script>
 var WORKER     = 'https://magda.pdf-account.workers.dev';
 var msgHistory = [];
+
+// ── API helper: sends the private access code; asks for it once if the Worker says 401 ──
+function getAccessKey() { try { return localStorage.getItem('magda_key') || ''; } catch(e) { return ''; } }
+function setAccessKey(k) { try { localStorage.setItem('magda_key', k); } catch(e) {} }
+
+async function api(path, body) {
+  var res;
+  for (var attempt = 0; attempt < 2; attempt++) {
+    var headers = { 'Content-Type': 'application/json' };
+    var k = getAccessKey();
+    if (k) headers['X-Magda-Key'] = k;
+    res = await fetch(WORKER + path, { method: 'POST', headers: headers, body: JSON.stringify(body) });
+    if (res.status !== 401) return res;
+    var entered = window.prompt('Introdu codul de acces MAGDA:');
+    if (!entered) return res;
+    setAccessKey(entered.trim());
+  }
+  return res;
+}
 var busy       = false;
 var msgCount   = 0;
 var sessions   = [];
@@ -920,11 +939,7 @@ async function executePlan(tasks, approveBtn, discardBtn, footer) {
   approveBtn.textContent = 'Se trimite…';
 
   try {
-    var res = await fetch(WORKER + '/teo/exec', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ tasks: tasks })
-    });
+    var res = await api('/teo/exec', { tasks: tasks });
     var results = await res.json();
     if (!Array.isArray(results)) throw new Error(results.error || 'Răspuns neașteptat de la TEO');
     var ok  = results.filter(function(r){ return r.status === 'success'; }).length;
@@ -1007,20 +1022,12 @@ async function sendMessage() {
 
   try {
     // 1. Route
-    var routeRes = await fetch(WORKER + '/route', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ message: text, history: msgHistory.slice(-8) })
-    });
+    var routeRes = await api('/route', { message: text, history: msgHistory.slice(-8) });
     var route = await routeRes.json();
 
     if (route.agent === 'TEO' && route.action === 'list') {
       // 2-list. TEO: show existing tasks
-      var listRes = await fetch(WORKER + '/teo/list', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ filter: route.filter || 'today | overdue' })
-      });
+      var listRes = await api('/teo/list', { filter: route.filter || 'today | overdue' });
       var listData = await listRes.json();
       hideTyping();
 
@@ -1040,11 +1047,7 @@ async function sendMessage() {
       msgHistory.push({ role: 'assistant', content: listReply });
     } else if (route.agent === 'TEO') {
       // 2a. TEO: plan
-      var teoRes = await fetch(WORKER + '/teo/plan', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ raw_tasks: route.teo_input || text })
-      });
+      var teoRes = await api('/teo/plan', { raw_tasks: route.teo_input || text });
       var teoData = await teoRes.json();
       hideTyping();
 
@@ -1058,11 +1061,7 @@ async function sendMessage() {
       }
     } else {
       // 2b. MAGDA: general chat
-      var chatRes = await fetch(WORKER + '/chat', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ message: text, history: msgHistory.slice(-8) })
-      });
+      var chatRes = await api('/chat', { message: text, history: msgHistory.slice(-8) });
       var chatData = await chatRes.json();
       hideTyping();
       var reply = chatData.reply || 'Ceva nu a mers bine. Încearcă din nou.';
@@ -1132,6 +1131,7 @@ function toggleMic() {
 }
 
 function startListening() {
+  stopSpeaking();
   if (!recognition && !initSpeech()) return;
   listening = true;
   document.getElementById('mic-btn').classList.add('listening');
@@ -1175,7 +1175,7 @@ function voicesReady() {
   });
 }
 
-function speak(text) {
+function browserSpeak(text) {
   if (!window.speechSynthesis || !text) return;
   voicesReady().then(function() {
     var voice = pickRomanianVoice();
@@ -1199,6 +1199,40 @@ function speak(text) {
     utt.volume = 1.0;
     window.speechSynthesis.speak(utt);
   });
+}
+
+// ── MAGDA voice: Google Chirp 3: HD through the Worker, browser voice as fallback ──
+var currentAudio = null;
+var cloudFails   = 0;
+
+function stopSpeaking() {
+  if (currentAudio) { try { currentAudio.pause(); } catch(e) {} currentAudio = null; }
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+}
+
+async function speak(text) {
+  if (!text) return;
+  stopSpeaking();
+
+  if (cloudFails < 2) {
+    try {
+      var res  = await api('/tts', { text: text });
+      var data = await res.json();
+      if (res.ok && data.audio) {
+        cloudFails = 0;
+        var audio = new Audio('data:audio/mp3;base64,' + data.audio);
+        currentAudio = audio;
+        await audio.play();
+        return;
+      }
+      cloudFails++;
+      console.warn('Voce cloud indisponibilă:', data.error || res.status);
+    } catch(e) {
+      cloudFails++;
+      console.warn('Voce cloud eșuată:', e);
+    }
+  }
+  browserSpeak(text);
 }
 
 // Voices load async in some browsers
