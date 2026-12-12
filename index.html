@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ro">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -593,60 +593,60 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
     </div>
     <div class="logo-text">
       <h1>MAGDA</h1>
-      <p>Multi-Agent Assistant</p>
+      <p>Asistent multi-agent</p>
     </div>
   </div>
 
   <button class="new-chat-btn" onclick="newChat()">
     <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-    New conversation
+    Conversație nouă
   </button>
 
   <div class="sidebar-section">
-    <div class="section-label">Agents</div>
+    <div class="section-label">Agenți</div>
     <div class="agent-row">
       <div class="agent-dot" style="background:var(--blue)"></div>
       <div class="agent-info">
         <div class="agent-name">MAGDA</div>
         <div class="agent-desc">Orchestrator</div>
       </div>
-      <span class="agent-pill pill-live">Live</span>
+      <span class="agent-pill pill-live">Activ</span>
     </div>
     <div class="agent-row">
       <div class="agent-dot" style="background:var(--red)"></div>
       <div class="agent-info">
         <div class="agent-name">TEO</div>
-        <div class="agent-desc">Task planner</div>
+        <div class="agent-desc">Planificator de sarcini</div>
       </div>
-      <span class="agent-pill pill-live">Live</span>
+      <span class="agent-pill pill-live">Activ</span>
     </div>
     <div class="agent-row" style="opacity:0.45">
       <div class="agent-dot" style="background:var(--purple)"></div>
       <div class="agent-info">
         <div class="agent-name">ARIA</div>
-        <div class="agent-desc">Content agent</div>
+        <div class="agent-desc">Agent de conținut</div>
       </div>
-      <span class="agent-pill pill-soon">Phase 4</span>
+      <span class="agent-pill pill-soon">Faza 4</span>
     </div>
   </div>
 
   <div class="sidebar-section" style="margin-top:8px">
-    <div class="section-label">History</div>
+    <div class="section-label">Istoric</div>
   </div>
   <div class="history-section" id="history-list">
-    <div class="history-empty" id="history-empty">Your conversations will appear here</div>
+    <div class="history-empty" id="history-empty">Conversațiile tale vor apărea aici</div>
   </div>
 </aside>
 
 <!-- Main chat -->
 <main class="main">
   <div class="topbar">
-    <span class="topbar-title" id="topbar-title">New conversation</span>
+    <span class="topbar-title" id="topbar-title">Conversație nouă</span>
     <span class="topbar-sub" id="topbar-sub"></span>
 
     <div class="voice-badge" id="voice-badge">
       <div class="voice-badge-dot"></div>
-      Listening...
+      Ascult...
     </div>
     <div class="online-badge">
       <div class="online-dot"></div>
@@ -659,13 +659,13 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
       <div class="welcome-icon">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 12h3m12 0h3M12 3v3m0 12v3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6l2.1-2.1"/></svg>
       </div>
-      <h2>Hello, I'm MAGDA</h2>
-      <p>Your personal multi-agent AI system. Type anything — I'll route it to the right agent automatically.</p>
+      <h2>Salut, sunt MAGDA</h2>
+      <p>Sistemul tău personal de agenți AI. Scrie sau spune orice — te direcționez automat către agentul potrivit.</p>
       <div class="chips">
-        <button class="chip" onclick="useChip(this)">Plan my day: team meeting prep, review contracts, send weekly update</button>
-        <button class="chip" onclick="useChip(this)">Add tasks: call dentist, reply to Alex, prepare Q3 slides</button>
-        <button class="chip" onclick="useChip(this)">What can you do?</button>
-        <button class="chip" onclick="useChip(this)">Organize everything I need to do this week</button>
+        <button class="chip" onclick="useChip(this)">Adaugă o sarcină: sună la dentist mâine la 16:00</button>
+        <button class="chip" onclick="useChip(this)">Ce am de făcut astăzi?</button>
+        <button class="chip" onclick="useChip(this)">Ce poți face?</button>
+        <button class="chip" onclick="useChip(this)">Ce sarcini am săptămâna aceasta?</button>
       </div>
     </div>
   </div>
@@ -673,17 +673,17 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
   <div class="input-area">
     <div class="input-wrap">
       <textarea class="msg-ta" id="msg-input" rows="1"
-        placeholder="Message MAGDA..."
+        placeholder="Scrie un mesaj pentru MAGDA..."
         onkeydown="handleKey(event)"
         oninput="autoResize(this)"></textarea>
-      <button class="mic-btn" id="mic-btn" onclick="toggleMic()" aria-label="Toggle voice input" title="Click to start/stop voice input">
+      <button class="mic-btn" id="mic-btn" onclick="toggleMic()" aria-label="Pornește sau oprește microfonul" title="Click pentru a începe sau opri dictarea">
         <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0014 0"/><line x1="12" y1="21" x2="12" y2="17"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
       </button>
-      <button class="send-btn" id="send-btn" onclick="sendMessage()" aria-label="Send">
+      <button class="send-btn" id="send-btn" onclick="sendMessage()" aria-label="Trimite">
         <svg viewBox="0 0 24 24"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
       </button>
     </div>
-    <div class="input-hint">MAGDA routes to TEO automatically for task requests · Shift+Enter for new line</div>
+    <div class="input-hint">MAGDA trimite automat cererile despre sarcini către TEO · Shift+Enter pentru rând nou</div>
   </div>
 </main>
 
@@ -704,15 +704,15 @@ function newChat() {
   document.getElementById('messages').innerHTML =
     '<div class="welcome" id="welcome">' +
     '<div class="welcome-icon"><svg viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M3 12h3m12 0h3M12 3v3m0 12v3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6l2.1-2.1"/></svg></div>' +
-    '<h2>Hello, I\'m MAGDA</h2>' +
-    '<p>Your personal multi-agent AI system. Type anything — I\'ll route it to the right agent automatically.</p>' +
+    '<h2>Salut, sunt MAGDA</h2>' +
+    '<p>Sistemul tău personal de agenți AI. Scrie sau spune orice — te direcționez automat către agentul potrivit.</p>' +
     '<div class="chips">' +
-    '<button class="chip" onclick="useChip(this)">Plan my day: team meeting prep, review contracts, send weekly update</button>' +
-    '<button class="chip" onclick="useChip(this)">Add tasks: call dentist, reply to Alex, prepare Q3 slides</button>' +
-    '<button class="chip" onclick="useChip(this)">What can you do?</button>' +
-    '<button class="chip" onclick="useChip(this)">Organize everything I need to do this week</button>' +
+    '<button class="chip" onclick="useChip(this)">Adaugă o sarcină: sună la dentist mâine la 16:00</button>' +
+    '<button class="chip" onclick="useChip(this)">Ce am de făcut astăzi?</button>' +
+    '<button class="chip" onclick="useChip(this)">Ce poți face?</button>' +
+    '<button class="chip" onclick="useChip(this)">Ce sarcini am săptămâna aceasta?</button>' +
     '</div></div>';
-  document.getElementById('topbar-title').textContent = 'New conversation';
+  document.getElementById('topbar-title').textContent = 'Conversație nouă';
   document.getElementById('topbar-sub').textContent = '';
   document.querySelectorAll('.history-item').forEach(function(i){ i.classList.remove('active'); });
 }
@@ -722,7 +722,7 @@ function addToHistory(firstMsg) {
   if (empty) empty.remove();
 
   var id   = Date.now();
-  var time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  var time = new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
   var preview = firstMsg.length > 36 ? firstMsg.slice(0, 36) + '…' : firstMsg;
 
   sessions.unshift({ id: id, preview: preview, time: time });
@@ -771,7 +771,7 @@ function scrollBottom() {
 }
 
 function now() {
-  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
 }
 
 function addMessage(role, text, agentLabel, planTasks, listTasks) {
@@ -787,9 +787,9 @@ function addMessage(role, text, agentLabel, planTasks, listTasks) {
   meta.className = 'msg-meta';
   var av = document.createElement('div');
   av.className = 'msg-avatar ' + (isUser ? 'av-u' : 'av-m');
-  av.textContent = isUser ? 'You' : 'M';
+  av.textContent = isUser ? 'Tu' : 'M';
   var name = document.createElement('span');
-  name.textContent = isUser ? 'You' : 'MAGDA';
+  name.textContent = isUser ? 'Tu' : 'MAGDA';
   var ts = document.createElement('span');
   ts.textContent = now();
   meta.appendChild(av);
@@ -832,7 +832,7 @@ function makePlanCard(tasks) {
 
   var header = document.createElement('div');
   header.className = 'plan-header';
-  header.textContent = (tasks.length === 1 ? '1 task' : tasks.length + ' tasks') + ' ready · approve to send to Todoist';
+  header.textContent = (tasks.length === 1 ? '1 sarcină pregătită' : tasks.length + ' sarcini pregătite') + ' · aprobă pentru a trimite în Todoist';
   card.appendChild(header);
 
   tasks.forEach(function(t) {
@@ -843,7 +843,7 @@ function makePlanCard(tasks) {
       '<div class="pri pri-' + esc(p) + '"></div>' +
       '<div class="plan-name">' + esc(t.task) + '</div>' +
       '<div class="plan-proj">' + esc(t.project || 'Inbox') + '</div>' +
-      '<div class="plan-when">' + esc(t.when || 'No date') + '</div>';
+      '<div class="plan-when">' + esc(t.when_label || roWhen(t.when) || 'Fără dată') + '</div>';
     card.appendChild(row);
   });
 
@@ -852,15 +852,15 @@ function makePlanCard(tasks) {
 
   var approveBtn = document.createElement('button');
   approveBtn.className = 'plan-btn btn-approve';
-  approveBtn.textContent = '✓ Approve & send to Todoist';
+  approveBtn.textContent = '✓ Aprobă și trimite în Todoist';
 
   var discardBtn = document.createElement('button');
   discardBtn.className = 'plan-btn btn-discard';
-  discardBtn.textContent = 'Discard';
+  discardBtn.textContent = 'Renunță';
 
   approveBtn.onclick = function() { executePlan(tasks, approveBtn, discardBtn, footer); };
   discardBtn.onclick = function() {
-    footer.innerHTML = '<span style="font-size:12px;color:var(--text3)">Plan discarded.</span>';
+    footer.innerHTML = '<span style="font-size:12px;color:var(--text3)">Plan anulat.</span>';
   };
 
   footer.appendChild(approveBtn);
@@ -874,13 +874,21 @@ function esc(v) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function roWhen(w) {
+  if (!w) return '';
+  var map = { today: 'Astăzi', tomorrow: 'Mâine', monday: 'Luni', tuesday: 'Marți', wednesday: 'Miercuri',
+              thursday: 'Joi', friday: 'Vineri', saturday: 'Sâmbătă', sunday: 'Duminică' };
+  return String(w).replace(/\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/ig,
+    function(m) { return map[m.toLowerCase()]; });
+}
+
 function dueLabel(t) {
-  if (!t.due) return 'No date';
+  if (!t.due) return 'Fără dată';
   var d = new Date(t.due);
   if (isNaN(d.getTime())) return t.due_string || t.due;
   var hasTime = String(t.due).indexOf('T') !== -1;
-  var day = d.toLocaleDateString([], { day: 'numeric', month: 'short' });
-  var time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  var day = d.toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' });
+  var time = d.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
   return hasTime ? day + ' ' + time : day;
 }
 
@@ -890,7 +898,7 @@ function makeTaskList(tasks) {
 
   var header = document.createElement('div');
   header.className = 'plan-header';
-  header.textContent = tasks.length + (tasks.length === 1 ? ' task' : ' tasks') + ' in Todoist';
+  header.textContent = tasks.length + (tasks.length === 1 ? ' sarcină' : ' sarcini') + ' în Todoist';
   card.appendChild(header);
 
   tasks.forEach(function(t) {
@@ -909,7 +917,7 @@ function makeTaskList(tasks) {
 async function executePlan(tasks, approveBtn, discardBtn, footer) {
   approveBtn.disabled = true;
   discardBtn.disabled = true;
-  approveBtn.textContent = 'Sending…';
+  approveBtn.textContent = 'Se trimite…';
 
   try {
     var res = await fetch(WORKER + '/teo/exec', {
@@ -918,7 +926,7 @@ async function executePlan(tasks, approveBtn, discardBtn, footer) {
       body:    JSON.stringify({ tasks: tasks })
     });
     var results = await res.json();
-    if (!Array.isArray(results)) throw new Error(results.error || 'Unexpected reply from TEO');
+    if (!Array.isArray(results)) throw new Error(results.error || 'Răspuns neașteptat de la TEO');
     var ok  = results.filter(function(r){ return r.status === 'success'; }).length;
     var err = results.filter(function(r){ return r.status === 'error'; }).length;
 
@@ -926,13 +934,13 @@ async function executePlan(tasks, approveBtn, discardBtn, footer) {
     var resultEl = document.createElement('div');
     resultEl.className = 'exec-result ' + (err === 0 ? 'exec-ok' : 'exec-err');
     resultEl.textContent = err === 0
-      ? '✓ ' + ok + (ok === 1 ? ' task' : ' tasks') + ' added to Todoist'
-      : ok + ' added, ' + err + ' failed';
+      ? '✓ ' + ok + (ok === 1 ? ' sarcină adăugată' : ' sarcini adăugate') + ' în Todoist'
+      : ok + ' adăugate, ' + err + ' eșuate';
     footer.appendChild(resultEl);
   } catch(e) {
     approveBtn.disabled  = false;
     discardBtn.disabled  = false;
-    approveBtn.textContent = 'Retry';
+    approveBtn.textContent = 'Reîncearcă';
     var errEl = footer.querySelector('.exec-err-msg');
     if (!errEl) {
       errEl = document.createElement('div');
@@ -940,7 +948,7 @@ async function executePlan(tasks, approveBtn, discardBtn, footer) {
       errEl.style.cssText = 'font-size:12px;color:var(--red);margin-top:6px;width:100%';
       footer.appendChild(errEl);
     }
-    errEl.textContent = 'Could not send: ' + e.message;
+    errEl.textContent = 'Nu s-a putut trimite: ' + e.message;
   }
 }
 
@@ -1018,13 +1026,15 @@ async function sendMessage() {
 
       var listReply;
       if (listData.error) {
-        listReply = 'TEO could not read your tasks: ' + listData.error;
+        listReply = 'TEO nu a putut citi sarcinile tale: ' + listData.error;
         addMessage('assistant', listReply, 'TEO');
       } else if (!listData.tasks.length) {
-        listReply = 'Nothing found for "' + listData.filter + '". Your list is clear.';
+        listReply = 'Nu am găsit nicio sarcină (' + (route.filter_label || listData.filter) + '). Lista ta este liberă.';
         addMessage('assistant', listReply, 'TEO');
       } else {
-        listReply = 'You have ' + listData.tasks.length + (listData.tasks.length === 1 ? ' task' : ' tasks') + ' (' + listData.filter + ').';
+        listReply = listData.tasks.length === 1
+          ? 'Ai o sarcină (' + (route.filter_label || listData.filter) + ').'
+          : 'Ai ' + listData.tasks.length + ' sarcini (' + (route.filter_label || listData.filter) + ').';
         addMessage('assistant', listReply, 'TEO', null, listData.tasks);
       }
       msgHistory.push({ role: 'assistant', content: listReply });
@@ -1039,12 +1049,12 @@ async function sendMessage() {
       hideTyping();
 
       if (teoData.tasks && teoData.tasks.length) {
-        var reply = teoData.tasks.length === 1 ? 'Here is the task. Approve to send it to Todoist.' : 'Here is your plan. Approve to send it to Todoist.';
+        var reply = teoData.tasks.length === 1 ? 'Iată sarcina. Aprob-o ca să o trimit în Todoist.' : 'Iată planul. Aprobă-l ca să îl trimit în Todoist.';
         addMessage('assistant', reply, 'TEO', teoData.tasks);
         msgHistory.push({ role: 'assistant', content: reply });
       } else {
-        addMessage('assistant', 'TEO couldn\'t structure those tasks' + (teoData.error ? ' (' + teoData.error + ')' : '') + '. Could you be more specific?', 'TEO');
-        msgHistory.push({ role: 'assistant', content: 'TEO could not parse those tasks.' });
+        addMessage('assistant', 'TEO nu a reușit să structureze sarcinile' + (teoData.error ? ' (' + teoData.error + ')' : '') + '. Poți fi mai specific?', 'TEO');
+        msgHistory.push({ role: 'assistant', content: 'TEO nu a putut structura sarcinile.' });
       }
     } else {
       // 2b. MAGDA: general chat
@@ -1055,13 +1065,13 @@ async function sendMessage() {
       });
       var chatData = await chatRes.json();
       hideTyping();
-      var reply = chatData.reply || 'Something went wrong. Please try again.';
+      var reply = chatData.reply || 'Ceva nu a mers bine. Încearcă din nou.';
       addMessage('assistant', reply, null);
       msgHistory.push({ role: 'assistant', content: reply });
     }
   } catch(e) {
     hideTyping();
-    addMessage('assistant', 'Could not reach the MAGDA worker. Please check your Cloudflare Worker is deployed and running.');
+    addMessage('assistant', 'Nu am putut contacta serverul MAGDA. Verifică dacă Worker-ul din Cloudflare este publicat și funcționează.');
   } finally {
     busy = false;
     document.getElementById('send-btn').disabled = false;
@@ -1079,13 +1089,13 @@ var speechActive = false;
 function initSpeech() {
   var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
-    alert('Voice input is not supported in this browser. Please use Chrome or Edge.');
+    alert('Dictarea vocală nu este disponibilă în acest browser. Folosește Chrome sau Edge.');
     return false;
   }
   recognition = new SpeechRecognition();
   recognition.continuous   = false;
   recognition.interimResults = true;
-  recognition.lang         = 'en-US';
+  recognition.lang         = 'ro-RO';
 
   recognition.onresult = function(e) {
     var transcript = '';
@@ -1142,29 +1152,25 @@ function stopListening() {
   }
 }
 
+function pickRomanianVoice() {
+  var voices = window.speechSynthesis.getVoices() || [];
+  var ro = voices.filter(function(v) { return /^ro([-_]|$)/i.test(v.lang); });
+  return ro.find(function(v) { return /Google|Natural|Neural|Online/i.test(v.name); }) || ro[0] || null;
+}
+
 function speak(text) {
-  if (!window.speechSynthesis) return;
-  // Cancel any ongoing speech
+  if (!window.speechSynthesis || !text) return;
   window.speechSynthesis.cancel();
 
-  // Strip plan-related text — only speak the message, not task details
-  var clean = text
-    .replace(/I've organized your tasks.*$/s, "I've organized your tasks into a plan. Review it and approve when ready.")
-    .replace(/\n/g, ' ')
-    .trim();
-
+  var clean = String(text).replace(/\s+/g, ' ').trim();
   var utt = new SpeechSynthesisUtterance(clean);
+  utt.lang   = 'ro-RO';
   utt.rate   = 1.0;
   utt.pitch  = 1.0;
   utt.volume = 1.0;
 
-  // Pick a good English voice if available
-  var voices = window.speechSynthesis.getVoices();
-  var preferred = voices.find(function(v) {
-    return v.lang.startsWith('en') && (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Neural'));
-  }) || voices.find(function(v) { return v.lang.startsWith('en'); });
-
-  if (preferred) utt.voice = preferred;
+  var voice = pickRomanianVoice();
+  if (voice) utt.voice = voice;
   window.speechSynthesis.speak(utt);
 }
 
