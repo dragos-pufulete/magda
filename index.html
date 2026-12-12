@@ -1075,6 +1075,7 @@ async function sendMessage() {
       var reply = chatData.reply || 'Ceva nu a mers bine. Încearcă din nou.';
       addMessage('assistant', reply, null);
       msgHistory.push({ role: 'assistant', content: reply });
+      api('/memory/learn', { message: text, reply: reply }).catch(function() {});
     }
   } catch(e) {
     hideTyping();
