@@ -158,6 +158,10 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
 }
 
 .history-item:hover { background: var(--bg); }
+.history-del { display: none; border: 0; background: none; color: var(--text3); cursor: pointer; font-size: 16px; line-height: 1; padding: 2px 4px; border-radius: 4px; }
+.history-item:hover .history-del { display: block; }
+.history-del:hover { color: #DC2626; background: #FEE2E2; }
+.history-item:hover .history-time { display: none; }
 .history-item.active { background: var(--blue-light); }
 
 .history-icon {
@@ -721,6 +725,8 @@ var busy       = false;
 var msgCount   = 0;
 var sessions   = [];
 var currentSession = null;
+var transcript = [];
+var restoring  = false;
 
 // ── Session management ────────────────────────────────────────────────────────
 
@@ -728,6 +734,7 @@ function newChat() {
   msgHistory = [];
   msgCount   = 0;
   currentSession = null;
+  transcript = [];
   document.getElementById('messages').innerHTML =
     '<div class="welcome" id="welcome">' +
     '<div class="welcome-icon"><svg viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M3 12h3m12 0h3M12 3v3m0 12v3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6l2.1-2.1"/></svg></div>' +
@@ -744,31 +751,96 @@ function newChat() {
   document.querySelectorAll('.history-item').forEach(function(i){ i.classList.remove('active'); });
 }
 
-function addToHistory(firstMsg) {
+function sessionTime(iso) {
+  var d = new Date(iso);
+  var today = new Date();
+  if (d.toDateString() === today.toDateString()) return d.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' });
+}
+
+function renderHistoryItem(sess, active, atTop) {
   var empty = document.getElementById('history-empty');
   if (empty) empty.remove();
+  var old = document.getElementById('session-' + sess.id);
+  if (old) old.remove();
 
-  var id   = Date.now();
-  var time = new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
-  var preview = firstMsg.length > 36 ? firstMsg.slice(0, 36) + '…' : firstMsg;
-
-  sessions.unshift({ id: id, preview: preview, time: time });
-  currentSession = id;
-
-  var list = document.getElementById('history-list');
   var item = document.createElement('div');
-  item.className = 'history-item active';
-  item.id = 'session-' + id;
+  item.className = 'history-item' + (active ? ' active' : '');
+  item.id = 'session-' + sess.id;
   item.innerHTML =
     '<div class="history-icon"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></div>' +
-    '<div class="history-text">' + preview + '</div>' +
-    '<div class="history-time">' + time + '</div>';
+    '<div class="history-text">' + esc(sess.title) + '</div>' +
+    '<div class="history-time">' + esc(sessionTime(sess.updated)) + '</div>' +
+    '<button class="history-del" title="Șterge conversația">×</button>';
+  item.onclick = function() { loadSession(sess.id); };
+  item.querySelector('.history-del').onclick = function(e) { e.stopPropagation(); deleteSession(sess.id); };
 
+  var list = document.getElementById('history-list');
+  if (atTop) list.insertBefore(item, list.firstChild); else list.appendChild(item);
+}
+
+function addToHistory(firstMsg) {
+  var title = firstMsg.length > 36 ? firstMsg.slice(0, 36) + '…' : firstMsg;
+  var sess  = { id: String(Date.now()), title: title, updated: new Date().toISOString() };
+  sessions.unshift(sess);
+  currentSession = sess.id;
   document.querySelectorAll('.history-item').forEach(function(i){ i.classList.remove('active'); });
-  list.insertBefore(item, list.firstChild);
+  renderHistoryItem(sess, true, true);
+  document.getElementById('topbar-title').textContent = title;
+  document.getElementById('topbar-sub').textContent = sessionTime(sess.updated);
+}
 
-  document.getElementById('topbar-title').textContent = preview;
-  document.getElementById('topbar-sub').textContent = time;
+async function saveSession() {
+  if (!currentSession || !transcript.length) return;
+  var sess = sessions.filter(function(x){ return x.id === currentSession; })[0];
+  try {
+    await api('/sessions/save', { id: currentSession, title: sess ? sess.title : 'Conversație', messages: transcript });
+  } catch(e) {}
+}
+
+async function loadSessions() {
+  try {
+    var res  = await api('/sessions/list', {});
+    var data = await res.json();
+    sessions = data.sessions || [];
+    sessions.forEach(function(x) { renderHistoryItem(x, x.id === currentSession, false); });
+  } catch(e) {}
+}
+
+async function loadSession(id) {
+  if (busy || id === currentSession) return;
+  try {
+    var res  = await api('/sessions/load', { id: id });
+    var data = await res.json();
+    if (!data.messages) return;
+    stopSpeaking();
+    newChat();
+    restoring = true;
+    data.messages.forEach(function(m) { addMessage(m.role, m.text, m.agent); });
+    restoring = false;
+    transcript = data.messages.slice();
+    msgHistory = data.messages.slice(-8).map(function(m) { return { role: m.role, content: m.text }; });
+    msgCount = data.messages.length;
+    currentSession = id;
+    document.querySelectorAll('.history-item').forEach(function(i){ i.classList.remove('active'); });
+    var el = document.getElementById('session-' + id);
+    if (el) el.classList.add('active');
+    document.getElementById('topbar-title').textContent = data.title;
+    document.getElementById('topbar-sub').textContent = sessionTime(data.updated);
+  } catch(e) { restoring = false; }
+}
+
+async function deleteSession(id) {
+  if (!window.confirm('Ștergi această conversație?')) return;
+  try { await api('/sessions/delete', { id: id }); } catch(e) { return; }
+  sessions = sessions.filter(function(x){ return x.id !== id; });
+  var el = document.getElementById('session-' + id);
+  if (el) el.remove();
+  if (id === currentSession) newChat();
+  if (!sessions.length) {
+    var list = document.getElementById('history-list');
+    if (!document.getElementById('history-empty')) list.innerHTML = '<div class="history-empty" id="history-empty">Conversațiile tale vor apărea aici</div>';
+  }
 }
 
 // ── UI helpers ────────────────────────────────────────────────────────────────
@@ -803,6 +875,7 @@ function now() {
 
 function addMessage(role, text, agentLabel, planTasks, listTasks) {
   hideWelcome();
+  if (!restoring) transcript.push({ role: role === 'user' ? 'user' : 'assistant', text: text, agent: agentLabel || null });
   var isUser = role === 'user';
   var msgs   = document.getElementById('messages');
 
@@ -850,7 +923,7 @@ function addMessage(role, text, agentLabel, planTasks, listTasks) {
 
   msgs.appendChild(wrap);
   scrollBottom();
-  if (role === 'assistant') speak(text);
+  if (role === 'assistant' && !restoring) speak(text);
 }
 
 function makePlanCard(tasks) {
@@ -1081,12 +1154,15 @@ async function sendMessage() {
     hideTyping();
     addMessage('assistant', 'Nu am putut contacta serverul Magda. Verifică dacă Worker-ul din Cloudflare este publicat și funcționează.');
   } finally {
+    saveSession();
     busy = false;
     document.getElementById('send-btn').disabled = false;
     document.getElementById('msg-input').focus();
   }
 }
 
+
+loadSessions();
 
 // ── Voice input & output ──────────────────────────────────────────────────────
 
