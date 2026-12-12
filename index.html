@@ -424,6 +424,15 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
 
 .plan-name { flex: 1; color: var(--text); font-weight: 500; }
 .plan-when { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+.plan-proj {
+  font-size: 11px; color: var(--text2); background: var(--bg, #f4f5f7);
+  border: 1px solid var(--border, #e5e7eb); border-radius: 999px;
+  padding: 1px 8px; white-space: nowrap;
+}
+.pri-1 { background: var(--text3); }
+.pri-2 { background: var(--green); }
+.pri-3 { background: var(--amber); }
+.pri-4 { background: var(--red); }
 
 .plan-footer {
   display: flex;
@@ -765,7 +774,7 @@ function now() {
   return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function addMessage(role, text, agentLabel, planTasks) {
+function addMessage(role, text, agentLabel, planTasks, listTasks) {
   hideWelcome();
   var isUser = role === 'user';
   var msgs   = document.getElementById('messages');
@@ -807,6 +816,11 @@ function addMessage(role, text, agentLabel, planTasks) {
     wrap.appendChild(makePlanCard(planTasks));
   }
 
+  // Task list card (read-only view of existing Todoist tasks)
+  if (listTasks && listTasks.length) {
+    wrap.appendChild(makeTaskList(listTasks));
+  }
+
   msgs.appendChild(wrap);
   scrollBottom();
   if (role === 'assistant') speak(text);
@@ -818,7 +832,7 @@ function makePlanCard(tasks) {
 
   var header = document.createElement('div');
   header.className = 'plan-header';
-  header.textContent = tasks.length + ' tasks planned · approve to send to Todoist';
+  header.textContent = (tasks.length === 1 ? '1 task' : tasks.length + ' tasks') + ' ready · approve to send to Todoist';
   card.appendChild(header);
 
   tasks.forEach(function(t) {
@@ -826,9 +840,10 @@ function makePlanCard(tasks) {
     row.className = 'plan-row';
     var p = (t.priority || 'Low');
     row.innerHTML =
-      '<div class="pri pri-' + p + '"></div>' +
-      '<div class="plan-name">' + t.task + '</div>' +
-      '<div class="plan-when">' + t.when + '</div>';
+      '<div class="pri pri-' + esc(p) + '"></div>' +
+      '<div class="plan-name">' + esc(t.task) + '</div>' +
+      '<div class="plan-proj">' + esc(t.project || 'Inbox') + '</div>' +
+      '<div class="plan-when">' + esc(t.when || 'No date') + '</div>';
     card.appendChild(row);
   });
 
@@ -854,6 +869,43 @@ function makePlanCard(tasks) {
   return card;
 }
 
+function esc(v) {
+  return String(v === undefined || v === null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function dueLabel(t) {
+  if (!t.due) return 'No date';
+  var d = new Date(t.due);
+  if (isNaN(d.getTime())) return t.due_string || t.due;
+  var hasTime = String(t.due).indexOf('T') !== -1;
+  var day = d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  var time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return hasTime ? day + ' ' + time : day;
+}
+
+function makeTaskList(tasks) {
+  var card = document.createElement('div');
+  card.className = 'plan-card';
+
+  var header = document.createElement('div');
+  header.className = 'plan-header';
+  header.textContent = tasks.length + (tasks.length === 1 ? ' task' : ' tasks') + ' in Todoist';
+  card.appendChild(header);
+
+  tasks.forEach(function(t) {
+    var row = document.createElement('div');
+    row.className = 'plan-row';
+    row.innerHTML =
+      '<div class="pri pri-' + esc(t.priority || 1) + '"></div>' +
+      '<div class="plan-name">' + esc(t.content) + '</div>' +
+      '<div class="plan-proj">' + esc(t.project || 'Inbox') + '</div>' +
+      '<div class="plan-when">' + esc(dueLabel(t)) + '</div>';
+    card.appendChild(row);
+  });
+  return card;
+}
+
 async function executePlan(tasks, approveBtn, discardBtn, footer) {
   approveBtn.disabled = true;
   discardBtn.disabled = true;
@@ -866,6 +918,7 @@ async function executePlan(tasks, approveBtn, discardBtn, footer) {
       body:    JSON.stringify({ tasks: tasks })
     });
     var results = await res.json();
+    if (!Array.isArray(results)) throw new Error(results.error || 'Unexpected reply from TEO');
     var ok  = results.filter(function(r){ return r.status === 'success'; }).length;
     var err = results.filter(function(r){ return r.status === 'error'; }).length;
 
@@ -873,13 +926,21 @@ async function executePlan(tasks, approveBtn, discardBtn, footer) {
     var resultEl = document.createElement('div');
     resultEl.className = 'exec-result ' + (err === 0 ? 'exec-ok' : 'exec-err');
     resultEl.textContent = err === 0
-      ? '✓ ' + ok + ' tasks added to Todoist'
+      ? '✓ ' + ok + (ok === 1 ? ' task' : ' tasks') + ' added to Todoist'
       : ok + ' added, ' + err + ' failed';
     footer.appendChild(resultEl);
   } catch(e) {
     approveBtn.disabled  = false;
     discardBtn.disabled  = false;
     approveBtn.textContent = 'Retry';
+    var errEl = footer.querySelector('.exec-err-msg');
+    if (!errEl) {
+      errEl = document.createElement('div');
+      errEl.className = 'exec-err-msg';
+      errEl.style.cssText = 'font-size:12px;color:var(--red);margin-top:6px;width:100%';
+      footer.appendChild(errEl);
+    }
+    errEl.textContent = 'Could not send: ' + e.message;
   }
 }
 
@@ -945,22 +1006,44 @@ async function sendMessage() {
     });
     var route = await routeRes.json();
 
-    if (route.agent === 'TEO') {
+    if (route.agent === 'TEO' && route.action === 'list') {
+      // 2-list. TEO: show existing tasks
+      var listRes = await fetch(WORKER + '/teo/list', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ filter: route.filter || 'today | overdue' })
+      });
+      var listData = await listRes.json();
+      hideTyping();
+
+      var listReply;
+      if (listData.error) {
+        listReply = 'TEO could not read your tasks: ' + listData.error;
+        addMessage('assistant', listReply, 'TEO');
+      } else if (!listData.tasks.length) {
+        listReply = 'Nothing found for "' + listData.filter + '". Your list is clear.';
+        addMessage('assistant', listReply, 'TEO');
+      } else {
+        listReply = 'You have ' + listData.tasks.length + (listData.tasks.length === 1 ? ' task' : ' tasks') + ' (' + listData.filter + ').';
+        addMessage('assistant', listReply, 'TEO', null, listData.tasks);
+      }
+      msgHistory.push({ role: 'assistant', content: listReply });
+    } else if (route.agent === 'TEO') {
       // 2a. TEO: plan
       var teoRes = await fetch(WORKER + '/teo/plan', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ raw_tasks: route.teo_input || text, horizon: 'today' })
+        body:    JSON.stringify({ raw_tasks: route.teo_input || text })
       });
       var teoData = await teoRes.json();
       hideTyping();
 
       if (teoData.tasks && teoData.tasks.length) {
-        var reply = 'I\'ve organized your tasks into a plan. Review it below and approve when ready.';
+        var reply = teoData.tasks.length === 1 ? 'Here is the task. Approve to send it to Todoist.' : 'Here is your plan. Approve to send it to Todoist.';
         addMessage('assistant', reply, 'TEO', teoData.tasks);
         msgHistory.push({ role: 'assistant', content: reply });
       } else {
-        addMessage('assistant', 'TEO couldn\'t structure those tasks. Could you be more specific?', 'TEO');
+        addMessage('assistant', 'TEO couldn\'t structure those tasks' + (teoData.error ? ' (' + teoData.error + ')' : '') + '. Could you be more specific?', 'TEO');
         msgHistory.push({ role: 'assistant', content: 'TEO could not parse those tasks.' });
       }
     } else {
