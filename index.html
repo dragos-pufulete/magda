@@ -221,9 +221,12 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
 
 .topbar-title { font-size: 14px; font-weight: 600; color: var(--text); }
 .topbar-sub   { font-size: 12px; color: var(--text3); }
+.mute-btn { margin-left: auto; margin-right: 10px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface, #fff); color: var(--text2); border-radius: 999px; padding: 4px 12px; font-size: 12px; cursor: pointer; font-family: inherit; }
+.mute-btn:hover { background: var(--bg); }
+.mute-btn.muted { color: #B45309; border-color: #F59E0B; background: #FFFBEB; }
 
 .online-badge {
-  margin-left: auto;
+  margin-left: 0;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -660,6 +663,7 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
       <div class="voice-badge-dot"></div>
       Ascult...
     </div>
+    <button class="mute-btn" id="mute-btn" onclick="toggleMute()" title="Voce pornită"></button>
     <div class="online-badge">
       <div class="online-dot"></div>
       Online
@@ -1295,8 +1299,27 @@ function stopSpeaking() {
   if (window.speechSynthesis) window.speechSynthesis.cancel();
 }
 
+var muted = false;
+try { muted = localStorage.getItem('magda_mute') === '1'; } catch(e) {}
+
+function updateMuteBtn() {
+  var b = document.getElementById('mute-btn');
+  if (!b) return;
+  b.classList.toggle('muted', muted);
+  b.textContent = muted ? '🔇 Voce oprită' : '🔊 Voce pornită';
+  b.title = muted ? 'Pornește vocea' : 'Oprește vocea (economisești credit Google)';
+}
+
+function toggleMute() {
+  muted = !muted;
+  try { localStorage.setItem('magda_mute', muted ? '1' : '0'); } catch(e) {}
+  if (muted) stopSpeaking();
+  updateMuteBtn();
+}
+updateMuteBtn();
+
 async function speak(text) {
-  if (!text) return;
+  if (!text || muted) return;
   stopSpeaking();
 
   if (cloudFails < 2) {
