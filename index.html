@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MAGDA</title>
+<title>Magda</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -592,7 +592,7 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 12h3m12 0h3M12 3v3m0 12v3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6l2.1-2.1"/></svg>
     </div>
     <div class="logo-text">
-      <h1>MAGDA</h1>
+      <h1>Magda</h1>
       <p>Asistent multi-agent</p>
     </div>
   </div>
@@ -607,7 +607,7 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
     <div class="agent-row">
       <div class="agent-dot" style="background:var(--blue)"></div>
       <div class="agent-info">
-        <div class="agent-name">MAGDA</div>
+        <div class="agent-name">Magda</div>
         <div class="agent-desc">Orchestrator</div>
       </div>
       <span class="agent-pill pill-live">Activ</span>
@@ -615,7 +615,7 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
     <div class="agent-row">
       <div class="agent-dot" style="background:var(--red)"></div>
       <div class="agent-info">
-        <div class="agent-name">TEO</div>
+        <div class="agent-name">Teo</div>
         <div class="agent-desc">Planificator de sarcini</div>
       </div>
       <span class="agent-pill pill-live">Activ</span>
@@ -623,10 +623,18 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
     <div class="agent-row" style="opacity:0.45">
       <div class="agent-dot" style="background:var(--purple)"></div>
       <div class="agent-info">
-        <div class="agent-name">ADA</div>
+        <div class="agent-name">Ada</div>
         <div class="agent-desc">Agent de documente</div>
       </div>
       <span class="agent-pill pill-soon">Faza 4</span>
+    </div>
+    <div class="agent-row" style="opacity:0.45">
+      <div class="agent-dot" style="background:var(--amber)"></div>
+      <div class="agent-info">
+        <div class="agent-name">Emma</div>
+        <div class="agent-desc">Agent de email</div>
+      </div>
+      <span class="agent-pill pill-soon">Faza 5</span>
     </div>
   </div>
 
@@ -659,7 +667,7 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
       <div class="welcome-icon">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 12h3m12 0h3M12 3v3m0 12v3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6l2.1-2.1"/></svg>
       </div>
-      <h2>Salut, sunt MAGDA</h2>
+      <h2>Salut, sunt Magda</h2>
       <p>Sistemul tău personal de agenți AI. Scrie sau spune orice — te direcționez automat către agentul potrivit.</p>
       <div class="chips">
         <button class="chip" onclick="useChip(this)">Adaugă o sarcină: sună la dentist mâine la 16:00</button>
@@ -673,7 +681,7 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
   <div class="input-area">
     <div class="input-wrap">
       <textarea class="msg-ta" id="msg-input" rows="1"
-        placeholder="Scrie un mesaj pentru MAGDA..."
+        placeholder="Scrie un mesaj pentru Magda..."
         onkeydown="handleKey(event)"
         oninput="autoResize(this)"></textarea>
       <button class="mic-btn" id="mic-btn" onclick="toggleMic()" aria-label="Pornește sau oprește microfonul" title="Click pentru a începe sau opri dictarea">
@@ -683,7 +691,7 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
         <svg viewBox="0 0 24 24"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
       </button>
     </div>
-    <div class="input-hint">MAGDA trimite automat cererile despre sarcini către TEO · Shift+Enter pentru rând nou</div>
+    <div class="input-hint">Magda trimite automat cererile despre sarcini către Teo · Shift+Enter pentru rând nou</div>
   </div>
 </main>
 
@@ -703,7 +711,7 @@ async function api(path, body) {
     if (k) headers['X-Magda-Key'] = k;
     res = await fetch(WORKER + path, { method: 'POST', headers: headers, body: JSON.stringify(body) });
     if (res.status !== 401) return res;
-    var entered = window.prompt('Introdu codul de acces MAGDA:');
+    var entered = window.prompt('Introdu codul de acces Magda:');
     if (!entered) return res;
     setAccessKey(entered.trim());
   }
@@ -723,7 +731,7 @@ function newChat() {
   document.getElementById('messages').innerHTML =
     '<div class="welcome" id="welcome">' +
     '<div class="welcome-icon"><svg viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M3 12h3m12 0h3M12 3v3m0 12v3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6l2.1-2.1"/></svg></div>' +
-    '<h2>Salut, sunt MAGDA</h2>' +
+    '<h2>Salut, sunt Magda</h2>' +
     '<p>Sistemul tău personal de agenți AI. Scrie sau spune orice — te direcționez automat către agentul potrivit.</p>' +
     '<div class="chips">' +
     '<button class="chip" onclick="useChip(this)">Adaugă o sarcină: sună la dentist mâine la 16:00</button>' +
@@ -808,7 +816,7 @@ function addMessage(role, text, agentLabel, planTasks, listTasks) {
   av.className = 'msg-avatar ' + (isUser ? 'av-u' : 'av-m');
   av.textContent = isUser ? 'Tu' : 'M';
   var name = document.createElement('span');
-  name.textContent = isUser ? 'Tu' : 'MAGDA';
+  name.textContent = isUser ? 'Tu' : 'Magda';
   var ts = document.createElement('span');
   ts.textContent = now();
   meta.appendChild(av);
@@ -820,7 +828,7 @@ function addMessage(role, text, agentLabel, planTasks, listTasks) {
   if (agentLabel) {
     var lbl = document.createElement('div');
     lbl.className = 'agent-label lbl-' + agentLabel.toLowerCase();
-    lbl.textContent = agentLabel === 'TEO' ? '→ TEO' : 'MAGDA';
+    lbl.textContent = agentLabel === 'TEO' ? '→ Teo' : 'Magda';
     wrap.appendChild(lbl);
   }
 
@@ -941,7 +949,7 @@ async function executePlan(tasks, approveBtn, discardBtn, footer) {
   try {
     var res = await api('/teo/exec', { tasks: tasks });
     var results = await res.json();
-    if (!Array.isArray(results)) throw new Error(results.error || 'Răspuns neașteptat de la TEO');
+    if (!Array.isArray(results)) throw new Error(results.error || 'Răspuns neașteptat de la Teo');
     var ok  = results.filter(function(r){ return r.status === 'success'; }).length;
     var err = results.filter(function(r){ return r.status === 'error'; }).length;
 
@@ -981,7 +989,7 @@ function showTyping() {
   av.className = 'msg-avatar av-m';
   av.textContent = 'M';
   var name = document.createElement('span');
-  name.textContent = 'MAGDA';
+  name.textContent = 'Magda';
   meta.appendChild(av);
   meta.appendChild(name);
   wrap.appendChild(meta);
@@ -1033,7 +1041,7 @@ async function sendMessage() {
 
       var listReply;
       if (listData.error) {
-        listReply = 'TEO nu a putut citi sarcinile tale: ' + listData.error;
+        listReply = 'Teo nu a putut citi sarcinile tale: ' + listData.error;
         addMessage('assistant', listReply, 'TEO');
       } else if (!listData.tasks.length) {
         listReply = 'Nu am găsit nicio sarcină (' + (route.filter_label || listData.filter) + '). Lista ta este liberă.';
@@ -1056,8 +1064,8 @@ async function sendMessage() {
         addMessage('assistant', reply, 'TEO', teoData.tasks);
         msgHistory.push({ role: 'assistant', content: reply });
       } else {
-        addMessage('assistant', 'TEO nu a reușit să structureze sarcinile' + (teoData.error ? ' (' + teoData.error + ')' : '') + '. Poți fi mai specific?', 'TEO');
-        msgHistory.push({ role: 'assistant', content: 'TEO nu a putut structura sarcinile.' });
+        addMessage('assistant', 'Teo nu a reușit să structureze sarcinile' + (teoData.error ? ' (' + teoData.error + ')' : '') + '. Poți fi mai specific?', 'TEO');
+        msgHistory.push({ role: 'assistant', content: 'Teo nu a putut structura sarcinile.' });
       }
     } else {
       // 2b. MAGDA: general chat
@@ -1070,7 +1078,7 @@ async function sendMessage() {
     }
   } catch(e) {
     hideTyping();
-    addMessage('assistant', 'Nu am putut contacta serverul MAGDA. Verifică dacă Worker-ul din Cloudflare este publicat și funcționează.');
+    addMessage('assistant', 'Nu am putut contacta serverul Magda. Verifică dacă Worker-ul din Cloudflare este publicat și funcționează.');
   } finally {
     busy = false;
     document.getElementById('send-btn').disabled = false;
