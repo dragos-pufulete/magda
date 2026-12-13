@@ -877,7 +877,7 @@ function now() {
   return new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
 }
 
-function addMessage(role, text, agentLabel, planTasks, listTasks) {
+function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps) {
   hideWelcome();
   if (!restoring) transcript.push({ role: role === 'user' ? 'user' : 'assistant', text: text, agent: agentLabel || null });
   var isUser = role === 'user';
@@ -923,6 +923,10 @@ function addMessage(role, text, agentLabel, planTasks, listTasks) {
   // Task list card (read-only view of existing Todoist tasks)
   if (listTasks && listTasks.length) {
     wrap.appendChild(makeTaskList(listTasks));
+  }
+
+  if (manageOps && manageOps.length) {
+    wrap.appendChild(makeManageCard(manageOps));
   }
 
   msgs.appendChild(wrap);
@@ -971,6 +975,87 @@ function makePlanCard(tasks) {
   footer.appendChild(discardBtn);
   card.appendChild(footer);
   return card;
+}
+
+var PRI_RO = { High: 'mare', Medium: 'medie', Low: 'mică' };
+
+function describeOp(o) {
+  if (o.op === 'complete') return { icon: '✓', verb: 'Finalizează', detail: '', danger: false };
+  if (o.op === 'delete')   return { icon: '🗑', verb: 'Șterge', detail: '', danger: true };
+  var c = o.change || {}, parts = [];
+  if (c.when)     parts.push('→ ' + (c.when === 'none' ? 'fără dată' : (c.when_label || roWhen(c.when))));
+  if (c.content)  parts.push('redenumește: „' + c.content + '”');
+  if (c.priority) parts.push('prioritate ' + (PRI_RO[c.priority] || c.priority));
+  if (c.project)  parts.push('proiect ' + c.project);
+  return { icon: '✎', verb: 'Modifică', detail: parts.join(' · '), danger: false };
+}
+
+function makeManageCard(ops) {
+  var card = document.createElement('div');
+  card.className = 'plan-card';
+  var hasDelete = ops.some(function(o) { return o.op === 'delete'; });
+
+  var header = document.createElement('div');
+  header.className = 'plan-header';
+  header.textContent = (ops.length === 1 ? '1 modificare pregătită' : ops.length + ' modificări pregătite') + ' · aprobă pentru a le aplica în Todoist';
+  card.appendChild(header);
+
+  ops.forEach(function(o) {
+    var d = describeOp(o);
+    var row = document.createElement('div');
+    row.className = 'plan-row';
+    row.innerHTML =
+      '<div style="width:18px;text-align:center">' + d.icon + '</div>' +
+      '<div class="plan-name"' + (d.danger ? ' style="color:var(--red)"' : '') + '><b>' + esc(d.verb) + '</b> ' + esc(o.task) + '</div>' +
+      '<div class="plan-proj">' + esc(o.project || 'Inbox') + '</div>' +
+      '<div class="plan-when">' + esc(d.detail) + '</div>';
+    card.appendChild(row);
+  });
+
+  var footer = document.createElement('div');
+  footer.className = 'plan-footer';
+  var approveBtn = document.createElement('button');
+  approveBtn.className = 'plan-btn btn-approve';
+  approveBtn.textContent = hasDelete ? '✓ Aprobă (inclusiv ștergerea)' : '✓ Aprobă și aplică';
+  var discardBtn = document.createElement('button');
+  discardBtn.className = 'plan-btn btn-discard';
+  discardBtn.textContent = 'Renunță';
+  approveBtn.onclick = function() { executeManage(ops, approveBtn, discardBtn, footer); };
+  discardBtn.onclick = function() { footer.innerHTML = '<span style="font-size:12px;color:var(--text3)">Modificări anulate.</span>'; };
+  footer.appendChild(approveBtn);
+  footer.appendChild(discardBtn);
+  card.appendChild(footer);
+  return card;
+}
+
+async function executeManage(ops, approveBtn, discardBtn, footer) {
+  approveBtn.disabled = true; discardBtn.disabled = true;
+  approveBtn.textContent = 'Se aplică…';
+  try {
+    var res = await api('/teo/manage-exec', { operations: ops });
+    var results = await res.json();
+    if (!Array.isArray(results)) throw new Error(results.error || 'Răspuns neașteptat de la Teo');
+    var ok  = results.filter(function(r) { return r.status === 'success'; }).length;
+    var err = results.length - ok;
+    footer.innerHTML = '';
+    var el = document.createElement('div');
+    el.className = 'exec-result ' + (err === 0 ? 'exec-ok' : 'exec-err');
+    el.textContent = err === 0
+      ? '✓ ' + ok + (ok === 1 ? ' modificare aplicată' : ' modificări aplicate') + ' în Todoist'
+      : ok + ' aplicate, ' + err + ' eșuate' + (results.filter(function(r){ return r.detail; })[0] ? ' (' + results.filter(function(r){ return r.detail; })[0].detail + ')' : '');
+    footer.appendChild(el);
+  } catch(e) {
+    approveBtn.disabled = false; discardBtn.disabled = false;
+    approveBtn.textContent = 'Reîncearcă';
+    var errEl = footer.querySelector('.exec-err-msg');
+    if (!errEl) {
+      errEl = document.createElement('div');
+      errEl.className = 'exec-err-msg';
+      errEl.style.cssText = 'font-size:12px;color:var(--red);margin-top:6px;width:100%';
+      footer.appendChild(errEl);
+    }
+    errEl.textContent = 'Nu s-a putut aplica: ' + e.message;
+  }
 }
 
 function esc(v) {
@@ -1130,6 +1215,20 @@ async function sendMessage() {
         addMessage('assistant', listReply, 'TEO', null, listData.tasks);
       }
       msgHistory.push({ role: 'assistant', content: listReply });
+    } else if (route.agent === 'TEO' && route.action === 'manage') {
+      // 2-manage. TEO: complete / reschedule / delete / edit existing tasks
+      var manRes = await api('/teo/manage-plan', { message: text, history: msgHistory.slice(-8) });
+      var manData = await manRes.json();
+      hideTyping();
+      var manReply;
+      if (manData.operations && manData.operations.length) {
+        manReply = manData.operations.length === 1 ? 'Iată modificarea. Aprob-o ca să o aplic în Todoist.' : 'Iată modificările. Aprobă-le ca să le aplic în Todoist.';
+        addMessage('assistant', manReply, 'TEO', null, null, manData.operations);
+      } else {
+        manReply = manData.question || ('Teo nu a găsit sarcina pe care o ai în vedere' + (manData.error ? ' (' + manData.error + ')' : '') + '. Poți să o descrii altfel?');
+        addMessage('assistant', manReply, 'TEO');
+      }
+      msgHistory.push({ role: 'assistant', content: manReply });
     } else if (route.agent === 'TEO') {
       // 2a. TEO: plan
       var teoRes = await api('/teo/plan', { raw_tasks: route.teo_input || text });
