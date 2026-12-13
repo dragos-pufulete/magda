@@ -951,7 +951,7 @@ function makePlanCard(tasks) {
       '<div class="pri pri-' + esc(p) + '"></div>' +
       '<div class="plan-name">' + esc(t.task) + '</div>' +
       '<div class="plan-proj">' + esc(t.project || 'Inbox') + '</div>' +
-      '<div class="plan-when">' + esc(t.when_label || roWhen(t.when) || 'Fără dată') + '</div>';
+      '<div class="plan-when">' + esc((/^every\b/i.test(t.when || '') ? '↻ ' : '') + (t.when_label || roWhen(t.when) || 'Fără dată')) + '</div>';
     card.appendChild(row);
   });
 
@@ -1097,7 +1097,7 @@ function makeTaskList(tasks) {
       '<div class="pri pri-' + esc(t.priority || 1) + '"></div>' +
       '<div class="plan-name">' + esc(t.content) + '</div>' +
       '<div class="plan-proj">' + esc(t.project || 'Inbox') + '</div>' +
-      '<div class="plan-when">' + esc(dueLabel(t)) + '</div>';
+      '<div class="plan-when">' + esc((t.recurring ? '↻ ' : '') + dueLabel(t)) + '</div>';
     card.appendChild(row);
   });
   return card;
@@ -1215,6 +1215,14 @@ async function sendMessage() {
         addMessage('assistant', listReply, 'TEO', null, listData.tasks);
       }
       msgHistory.push({ role: 'assistant', content: listReply });
+    } else if (route.agent === 'TEO' && route.action === 'rule') {
+      // 2-rule. TEO: standing rules for filing tasks
+      var ruleRes = await api('/teo/rule', { message: text, history: msgHistory.slice(-8) });
+      var ruleData = await ruleRes.json();
+      hideTyping();
+      var ruleReply = ruleData.reply || ('Nu am putut gestiona regula' + (ruleData.error ? ' (' + ruleData.error + ')' : '') + '.');
+      addMessage('assistant', ruleReply, 'TEO');
+      msgHistory.push({ role: 'assistant', content: ruleReply });
     } else if (route.agent === 'TEO' && route.action === 'manage') {
       // 2-manage. TEO: complete / reschedule / delete / edit existing tasks
       var manRes = await api('/teo/manage-plan', { message: text, history: msgHistory.slice(-8) });
