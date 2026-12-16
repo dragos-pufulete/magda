@@ -877,7 +877,7 @@ function now() {
   return new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
 }
 
-function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps) {
+function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, calEvents) {
   hideWelcome();
   if (!restoring) transcript.push({ role: role === 'user' ? 'user' : 'assistant', text: text, agent: agentLabel || null });
   var isUser = role === 'user';
@@ -928,6 +928,9 @@ function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps) {
   if (manageOps && manageOps.length) {
     wrap.appendChild(makeManageCard(manageOps));
   }
+  if (calEvents && calEvents.length) {
+    wrap.appendChild(makeEventList(calEvents));
+  }
 
   msgs.appendChild(wrap);
   scrollBottom();
@@ -974,6 +977,51 @@ function makePlanCard(tasks) {
   footer.appendChild(approveBtn);
   footer.appendChild(discardBtn);
   card.appendChild(footer);
+  return card;
+}
+
+var CAL_TZ = 'Europe/Bucharest';
+
+function makeEventList(events) {
+  var card = document.createElement('div');
+  card.className = 'plan-card';
+  var header = document.createElement('div');
+  header.className = 'plan-header';
+  header.textContent = events.length + (events.length === 1 ? ' eveniment' : ' evenimente') + ' în calendar';
+  card.appendChild(header);
+
+  function dayKey(e) {
+    return e.all_day ? e.start : new Date(e.start).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'short', timeZone: CAL_TZ });
+  }
+  function dayLabel(e) {
+    var d = e.all_day ? new Date(e.start + 'T12:00:00') : new Date(e.start);
+    return d.toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: e.all_day ? undefined : CAL_TZ });
+  }
+  function timeLabel(e) {
+    if (e.all_day) return 'Toată ziua';
+    var f = { hour: '2-digit', minute: '2-digit', timeZone: CAL_TZ };
+    return new Date(e.start).toLocaleTimeString('ro-RO', f) + ' – ' + new Date(e.end).toLocaleTimeString('ro-RO', f);
+  }
+
+  var multiDay = events.map(dayKey).filter(function(k, i, a) { return a.indexOf(k) === i; }).length > 1;
+  var last = null;
+  events.forEach(function(e) {
+    if (multiDay && dayKey(e) !== last) {
+      last = dayKey(e);
+      var hd = document.createElement('div');
+      hd.style.cssText = 'padding:8px 14px 4px;font-size:12px;font-weight:600;color:var(--text2);text-transform:capitalize';
+      hd.textContent = dayLabel(e);
+      card.appendChild(hd);
+    }
+    var row = document.createElement('div');
+    row.className = 'plan-row';
+    row.innerHTML =
+      '<div style="width:18px;text-align:center">📅</div>' +
+      '<div class="plan-name">' + esc(e.summary) + '</div>' +
+      (e.location ? '<div class="plan-proj">' + esc(e.location) + '</div>' : '') +
+      '<div class="plan-when">' + esc(timeLabel(e)) + '</div>';
+    card.appendChild(row);
+  });
   return card;
 }
 
@@ -1215,6 +1263,24 @@ async function sendMessage() {
         addMessage('assistant', listReply, 'TEO', null, listData.tasks);
       }
       msgHistory.push({ role: 'assistant', content: listReply });
+    } else if (route.agent === 'TEO' && route.action === 'calendar') {
+      // 2-calendar. TEO: Google Calendar events
+      var calRes = await api('/teo/calendar', { message: text, history: msgHistory.slice(-8) });
+      var calData = await calRes.json();
+      hideTyping();
+      var calReply;
+      if (calData.error) {
+        calReply = 'Teo nu a putut citi calendarul: ' + calData.error;
+        addMessage('assistant', calReply, 'TEO');
+      } else if (!calData.events.length) {
+        calReply = 'Nu ai niciun eveniment' + (calData.label ? ' (' + calData.label + ')' : '') + '. Calendarul tău e liber.';
+        addMessage('assistant', calReply, 'TEO');
+      } else {
+        calReply = calData.events.length === 1 ? 'Ai un eveniment' : 'Ai ' + calData.events.length + ' evenimente';
+        calReply += calData.label ? ' (' + calData.label + ').' : '.';
+        addMessage('assistant', calReply, 'TEO', null, null, null, calData.events);
+      }
+      msgHistory.push({ role: 'assistant', content: calReply });
     } else if (route.agent === 'TEO' && route.action === 'rule') {
       // 2-rule. TEO: standing rules for filing tasks
       var ruleRes = await api('/teo/rule', { message: text, history: msgHistory.slice(-8) });
