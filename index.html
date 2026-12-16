@@ -877,7 +877,7 @@ function now() {
   return new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
 }
 
-function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, calEvents, calCreate) {
+function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, calEvents, calCreate, calChange) {
   hideWelcome();
   if (!restoring) transcript.push({ role: role === 'user' ? 'user' : 'assistant', text: text, agent: agentLabel || null });
   var isUser = role === 'user';
@@ -930,6 +930,9 @@ function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, cal
   }
   if (calEvents && calEvents.length) {
     wrap.appendChild(makeEventList(calEvents));
+  }
+  if (calChange) {
+    wrap.appendChild(makeEventChangeCard(calChange));
   }
   if (calCreate) {
     wrap.appendChild(makeEventCreateCard(calCreate.event, calCreate.conflicts));
@@ -1080,6 +1083,60 @@ function makeEventCreateCard(ev, conflicts) {
       var m = footer.querySelector('.exec-err-msg');
       if (!m) { m = document.createElement('div'); m.className = 'exec-err-msg'; m.style.cssText = 'font-size:12px;color:var(--red);margin-top:6px;width:100%'; footer.appendChild(m); }
       m.textContent = 'Nu s-a putut adăuga: ' + err.message;
+    }
+  };
+  footer.appendChild(ok);
+  footer.appendChild(no);
+  card.appendChild(footer);
+  return card;
+}
+
+function makeEventChangeCard(o) {
+  var del = o.op === 'delete';
+  var card = document.createElement('div');
+  card.className = 'plan-card';
+  var header = document.createElement('div');
+  header.className = 'plan-header';
+  header.textContent = (del ? 'Ștergere pregătită' : 'Modificare pregătită') + ' · aprobă pentru a o aplica în Google Calendar';
+  card.appendChild(header);
+  var row = document.createElement('div');
+  row.className = 'plan-row';
+  var what = del ? '' : (o.label ? '→ ' + o.label : (o.change && o.change.summary ? '→ „' + o.change.summary + '”' : ''));
+  row.innerHTML = '<div style="width:18px;text-align:center">' + (del ? '🗑' : '📅') + '</div>' +
+    '<div class="plan-name"' + (del ? ' style="color:var(--red)"' : '') + '><b>' + (del ? 'Șterge' : 'Modifică') + '</b> ' + esc(o.summary) + '</div>' +
+    '<div class="plan-when">' + esc(o.current || '') + '</div>';
+  card.appendChild(row);
+  if (what) {
+    var to = document.createElement('div');
+    to.style.cssText = 'padding:6px 14px 10px 42px;font-size:13px;color:var(--text2)';
+    to.textContent = what;
+    card.appendChild(to);
+  }
+  var footer = document.createElement('div');
+  footer.className = 'plan-footer';
+  var ok = document.createElement('button');
+  ok.className = 'plan-btn btn-approve';
+  ok.textContent = del ? '✓ Aprobă ștergerea' : '✓ Aprobă și aplică';
+  var no = document.createElement('button');
+  no.className = 'plan-btn btn-discard';
+  no.textContent = 'Renunță';
+  no.onclick = function() { footer.innerHTML = '<span style="font-size:12px;color:var(--text3)">Anulat.</span>'; };
+  ok.onclick = async function() {
+    ok.disabled = true; no.disabled = true; ok.textContent = 'Se aplică…';
+    try {
+      var res = await api('/teo/calendar-manage-exec', { operation: o });
+      var d = await res.json();
+      if (d.error) throw new Error(d.error);
+      footer.innerHTML = '';
+      var done = document.createElement('div');
+      done.className = 'exec-result exec-ok';
+      done.textContent = del ? '✓ Șters din Google Calendar' : '✓ Modificat în Google Calendar';
+      footer.appendChild(done);
+    } catch(err) {
+      ok.disabled = false; no.disabled = false; ok.textContent = 'Reîncearcă';
+      var m = footer.querySelector('.exec-err-msg');
+      if (!m) { m = document.createElement('div'); m.className = 'exec-err-msg'; m.style.cssText = 'font-size:12px;color:var(--red);margin-top:6px;width:100%'; footer.appendChild(m); }
+      m.textContent = 'Nu s-a putut aplica: ' + err.message;
     }
   };
   footer.appendChild(ok);
@@ -1326,6 +1383,20 @@ async function sendMessage() {
         addMessage('assistant', listReply, 'TEO', null, listData.tasks);
       }
       msgHistory.push({ role: 'assistant', content: listReply });
+    } else if (route.agent === 'TEO' && route.action === 'calendar_manage') {
+      // 2-calendar-manage. TEO: move / rename / delete an existing event after approval
+      var cmRes = await api('/teo/calendar-manage-plan', { message: text, history: msgHistory.slice(-8) });
+      var cmData = await cmRes.json();
+      hideTyping();
+      var cmReply;
+      if (cmData.operation) {
+        cmReply = cmData.operation.op === 'delete' ? 'Iată ștergerea. Aprob-o ca s-o aplic în Google Calendar.' : 'Iată modificarea. Aprob-o ca s-o aplic în Google Calendar.';
+        addMessage('assistant', cmReply, 'TEO', null, null, null, null, null, cmData.operation);
+      } else {
+        cmReply = cmData.question || ('Teo nu a putut pregăti modificarea' + (cmData.error ? ' (' + cmData.error + ')' : '') + '.');
+        addMessage('assistant', cmReply, 'TEO');
+      }
+      msgHistory.push({ role: 'assistant', content: cmReply });
     } else if (route.agent === 'TEO' && route.action === 'calendar_add') {
       // 2-calendar-add. TEO: propose a new calendar event, create it after approval
       var caRes = await api('/teo/calendar-plan', { message: text, history: msgHistory.slice(-8) });
