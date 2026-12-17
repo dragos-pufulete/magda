@@ -986,7 +986,7 @@ function now() {
   return new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
 }
 
-function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, calEvents, calCreate, calChange, clarify) {
+function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, calEvents, calCreate, calChange, clarify, projectOp) {
   hideWelcome();
   if (!restoring) transcript.push({ role: role === 'user' ? 'user' : 'assistant', text: text, agent: agentLabel || null });
   var isUser = role === 'user';
@@ -1047,6 +1047,9 @@ function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, cal
     wrap.appendChild(makeEventCreateCard(calCreate.event, calCreate.conflicts));
   }
 
+  if (projectOp) {
+    wrap.appendChild(makeProjectCard(projectOp));
+  }
   if (clarify && !restoring) {
     wrap.appendChild(makeClarCard(clarify));
   }
@@ -1196,6 +1199,64 @@ function makeEventCreateCard(ev, conflicts) {
       var m = footer.querySelector('.exec-err-msg');
       if (!m) { m = document.createElement('div'); m.className = 'exec-err-msg'; m.style.cssText = 'font-size:12px;color:var(--red);margin-top:6px;width:100%'; footer.appendChild(m); }
       m.textContent = 'Nu s-a putut adăuga: ' + err.message;
+    }
+  };
+  footer.appendChild(ok);
+  footer.appendChild(no);
+  card.appendChild(footer);
+  return card;
+}
+
+function makeProjectCard(o) {
+  var del = o.op === 'delete', arch = o.op === 'archive', add = o.op === 'create';
+  var card = document.createElement('div');
+  card.className = 'plan-card';
+  var header = document.createElement('div');
+  header.className = 'plan-header';
+  header.textContent = (add ? 'Proiect nou pregătit' : del ? 'Ștergere de proiect pregătită' : arch ? 'Arhivare pregătită' : 'Redenumire pregătită') + ' · aprobă pentru a o aplica în Todoist';
+  card.appendChild(header);
+  var row = document.createElement('div');
+  row.className = 'plan-row';
+  var verb = add ? 'Creează' : del ? 'Șterge' : arch ? 'Arhivează' : 'Redenumește';
+  var title = add ? o.name : o.name;
+  row.innerHTML = '<div style="width:18px;text-align:center">' + (add ? '＋' : del ? '🗑' : arch ? '📦' : '✎') + '</div>' +
+    '<div class="plan-name"' + (del ? ' style="color:var(--red)"' : '') + '><b>' + verb + '</b> proiectul „' + esc(title) + '”' +
+    (o.new_name ? ' → „' + esc(o.new_name) + '”' : '') + '</div>' +
+    (add && o.parent ? '<div class="plan-when">în ' + esc(o.parent) + '</div>' : '');
+  card.appendChild(row);
+  if ((del || arch) && typeof o.open_tasks === 'number') {
+    var w = document.createElement('div');
+    w.style.cssText = 'padding:6px 14px 10px 42px;font-size:13px;color:' + (del && o.open_tasks ? 'var(--red)' : 'var(--text2)');
+    var n = o.open_tasks;
+    var tasks = n === 0 ? 'Nu are sarcini deschise.' : n === 1 ? 'Are o sarcină deschisă.' : 'Are ' + n + ' sarcini deschise.';
+    w.textContent = del && n ? tasks + ' Se șterg odată cu proiectul. Dacă vrei să le păstrezi, arhivează proiectul.' : tasks;
+    card.appendChild(w);
+  }
+  var footer = document.createElement('div');
+  footer.className = 'plan-footer';
+  var ok = document.createElement('button');
+  ok.className = 'plan-btn btn-approve';
+  ok.textContent = del ? '✓ Aprobă ștergerea' : '✓ Aprobă și aplică';
+  var no = document.createElement('button');
+  no.className = 'plan-btn btn-discard';
+  no.textContent = 'Renunță';
+  no.onclick = function() { footer.innerHTML = '<span style="font-size:12px;color:var(--text3)">Anulat.</span>'; };
+  ok.onclick = async function() {
+    ok.disabled = true; no.disabled = true; ok.textContent = 'Se aplică…';
+    try {
+      var res = await api('/teo/project-exec', { operation: o });
+      var d = await res.json();
+      if (d.error) throw new Error(d.error);
+      footer.innerHTML = '';
+      var done = document.createElement('div');
+      done.className = 'exec-result exec-ok';
+      done.textContent = add ? '✓ Proiect creat în Todoist' : del ? '✓ Proiect șters din Todoist' : arch ? '✓ Proiect arhivat în Todoist' : '✓ Proiect redenumit în Todoist';
+      footer.appendChild(done);
+    } catch(err) {
+      ok.disabled = false; no.disabled = false; ok.textContent = 'Reîncearcă';
+      var m = footer.querySelector('.exec-err-msg');
+      if (!m) { m = document.createElement('div'); m.className = 'exec-err-msg'; m.style.cssText = 'font-size:12px;color:var(--red);margin-top:6px;width:100%'; footer.appendChild(m); }
+      m.textContent = 'Nu s-a putut aplica: ' + err.message;
     }
   };
   footer.appendChild(ok);
@@ -1476,6 +1537,21 @@ async function dispatch(route, text) {
         addMessage('assistant', listReply, 'TEO', null, listData.tasks);
       }
       msgHistory.push({ role: 'assistant', content: listReply });
+    } else if (route.agent === 'TEO' && route.action === 'project') {
+      // 2-project. TEO: create / rename / archive / delete a Todoist project after approval
+      var prRes = await api('/teo/project-plan', { message: text, history: msgHistory.slice(-8) });
+      var prData = await prRes.json();
+      hideTyping();
+      var prReply;
+      if (prData.operation) {
+        prReply = 'Iată modificarea proiectului. Aprob-o ca să o aplic în Todoist.';
+        addMessage('assistant', prReply, 'TEO', null, null, null, null, null, null, null, prData.operation);
+      } else {
+        prReply = prData.question || prData.error || 'Teo nu a putut pregăti modificarea proiectului.';
+        if (prData.options && prData.options.length) { askChoice(text, route, prReply, prData.options, 'TEO'); }
+        else { addMessage('assistant', prReply, 'TEO'); }
+      }
+      msgHistory.push({ role: 'assistant', content: prReply });
     } else if (route.agent === 'TEO' && route.action === 'calendar_manage') {
       // 2-calendar-manage. TEO: move / rename / delete an existing event after approval
       var cmRes = await api('/teo/calendar-manage-plan', { message: text, history: msgHistory.slice(-8) });
