@@ -701,6 +701,12 @@ html, body { overscroll-behavior: none; }
   .panels { grid-template-columns: 1fr; }
   .panel { min-height: 0; }
 }
+
+/* Wake word button */
+.icon-btn.active { color: var(--green); border-color: var(--green-brd); background: var(--green-lt); }
+.icon-btn.active .wake-dot { background: var(--green); animation: breathe 2s ease-in-out infinite; }
+.wake-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text3); }
+@media (max-width: 860px) { .wake-lbl { display: none; } }
 /* Clarifying question buttons */
 .clar-card { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .clar-btn { font-family: inherit; font-size: 13.5px; color: var(--text); background: var(--surface); border: 1px solid var(--border2); border-radius: 999px; padding: 9px 16px; cursor: pointer; transition: border-color .15s, background .15s; }
@@ -791,6 +797,7 @@ html, body { overscroll-behavior: none; }
       <div class="voice-badge-dot"></div>
       Ascult...
     </div>
+    <button class="icon-btn" id="wake-btn" onclick="toggleWake()" title="Spune „Hey Magda” ca să vorbești fără să apeși nimic"></button>
     <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Schimbă tema"></button>
     <button class="mute-btn" id="mute-btn" onclick="toggleMute()" title="Voce pornită"></button>
     <div class="online-badge">
@@ -1858,6 +1865,7 @@ loadSessions();
 // ── Theme, drawer, orb and home screen ────────────────────────────────────────
 
 function setOrbState(state) {
+  wakeOrbHook(state);
   document.querySelectorAll('.orb').forEach(function(o) { o.setAttribute('data-state', state); });
 }
 
@@ -1985,6 +1993,128 @@ async function loadHome() {
   }
 }
 
+
+// ── Wake word: say "Hey Magda" and she starts listening (Phase 3.2) ───────────
+// Off by default. While on, Chrome listens to the microphone all the time and sends
+// the audio to Google's speech service; the tab must stay open. It pauses while Magda
+// speaks or while you dictate, so she does not wake herself up.
+
+var wakeOn = false, wakeRec = null, wakePaused = false, wakeTimer = null, wakeSupported = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+
+function wakeNorm(x) {
+  return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// Returns null if there is no wake phrase, else the words said after it ('' if none).
+function parseWake(transcript) {
+  var t = wakeNorm(transcript);
+  var m = t.match(/\b(hey|hei|hai|ok|okay|salut|buna|alo|ia)\s+(magda|magdalena|magdi)\b\s*(.*)$/);
+  return m ? m[3].trim() : null;
+}
+
+function updateWakeBtn() {
+  var b = document.getElementById('wake-btn');
+  if (!b) return;
+  b.classList.toggle('active', wakeOn);
+  b.innerHTML = '<span class="wake-dot"></span><span class="wake-lbl"> Hey Magda</span>';
+  b.title = wakeOn ? 'Ascult „Hey Magda”. Apasă ca să opresc.' : 'Spune „Hey Magda” ca să vorbești fără să apeși nimic';
+}
+
+function wakeChime() {
+  try {
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = 880;
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + 0.2);
+    setTimeout(function() { ctx.close(); }, 400);
+  } catch(e) {}
+}
+
+function startWake() {
+  if (!wakeOn || wakePaused || wakeRec || listening) return;
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return;
+  var rec = new SR();
+  rec.continuous = true;
+  rec.interimResults = false;
+  rec.lang = 'ro-RO';
+  rec.onresult = function(e) {
+    for (var i = e.resultIndex; i < e.results.length; i++) {
+      if (!e.results[i].isFinal) continue;
+      var rest = parseWake(e.results[i][0].transcript);
+      if (rest === null) continue;
+      wakeChime();
+      stopWake();
+      if (rest.length >= 3 && !busy) {
+        // "Hey Magda, ce am azi?" works in one breath
+        var input = document.getElementById('msg-input');
+        input.value = rest;
+        autoResize(input);
+        sendMessage();
+        setTimeout(startWake, 600);
+      } else {
+        startListening();
+      }
+      return;
+    }
+  };
+  rec.onerror = function(e) {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      wakeOn = false;
+      try { localStorage.setItem('magda_wake', '0'); } catch(x) {}
+      updateWakeBtn();
+      addNote('Nu pot asculta „Hey Magda”: browserul nu a permis microfonul.');
+    }
+  };
+  rec.onend = function() {
+    if (wakeRec === rec) wakeRec = null;
+    if (wakeOn && !wakePaused && !listening) { clearTimeout(wakeTimer); wakeTimer = setTimeout(startWake, 300); }
+  };
+  wakeRec = rec;
+  try { rec.start(); } catch(e) { wakeRec = null; }
+}
+
+function stopWake() {
+  clearTimeout(wakeTimer);
+  var r = wakeRec; wakeRec = null;
+  if (r) { r.onend = null; try { r.stop(); } catch(e) {} }
+}
+
+function toggleWake() {
+  if (!wakeSupported) { addNote('„Hey Magda” merge doar în Chrome sau Edge.'); return; }
+  wakeOn = !wakeOn;
+  try { localStorage.setItem('magda_wake', wakeOn ? '1' : '0'); } catch(e) {}
+  updateWakeBtn();
+  if (wakeOn) {
+    addNote('Ascult „Hey Magda”. Cât e pornit, Chrome ascultă microfonul și trimite sunetul la Google. Apasă din nou butonul ca să opresc.');
+    startWake();
+  } else {
+    stopWake();
+  }
+}
+
+// Called on every orb state change: stay quiet while Magda speaks or you dictate.
+function wakeOrbHook(state) {
+  if (!wakeOn) return;
+  if (state === 'speaking' || state === 'listening') {
+    wakePaused = true;
+    stopWake();
+  } else if (state === 'idle') {
+    wakePaused = false;
+    clearTimeout(wakeTimer);
+    wakeTimer = setTimeout(startWake, 500);
+  }
+}
+
+try { wakeOn = wakeSupported && localStorage.getItem('magda_wake') === '1'; } catch(e) {}
+updateWakeBtn();
+// Browsers only allow the microphone after a click on the page, so a saved "on" starts at the first tap.
+if (wakeOn) document.addEventListener('click', function once() { document.removeEventListener('click', once); startWake(); }, { once: true });
+
 updateThemeBtn();
 renderHome();
 
@@ -2109,6 +2239,8 @@ function browserSpeak(text) {
     utt.rate   = 1.0;
     utt.pitch  = 1.0;
     utt.volume = 1.0;
+    utt.onstart = function() { setOrbState('speaking'); };
+    utt.onend = utt.onerror = function() { setOrbState('idle'); };
     window.speechSynthesis.speak(utt);
   });
 }
