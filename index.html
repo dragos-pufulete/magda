@@ -702,6 +702,7 @@ html, body { overscroll-behavior: none; }
   .panel { min-height: 0; }
 }
 
+.wake-heard { text-align: center; font-size: 12px; color: var(--green); min-height: 0; padding: 0 0 6px; }
 /* Wake word button */
 .icon-btn.active { color: var(--green); border-color: var(--green-brd); background: var(--green-lt); }
 .icon-btn.active .wake-dot { background: var(--green); animation: breathe 2s ease-in-out infinite; }
@@ -2034,6 +2035,21 @@ function wakeChime() {
   } catch(e) {}
 }
 
+// Shows what the microphone just heard, so you can see the wake word is really listening.
+function showHeard(text) {
+  var el = document.getElementById('wake-heard');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'wake-heard';
+    el.className = 'wake-heard';
+    var area = document.querySelector('.input-area');
+    area.insertBefore(el, area.firstChild);
+  }
+  el.textContent = wakeOn ? '👂 Am auzit: „' + String(text).trim().slice(0, 80) + '”' : '';
+  clearTimeout(showHeard.t);
+  showHeard.t = setTimeout(function() { el.textContent = ''; }, 6000);
+}
+
 function startWake() {
   if (!wakeOn || wakePaused || wakeRec || listening) return;
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2045,6 +2061,7 @@ function startWake() {
   rec.onresult = function(e) {
     for (var i = e.resultIndex; i < e.results.length; i++) {
       if (!e.results[i].isFinal) continue;
+      showHeard(e.results[i][0].transcript);
       var rest = parseWake(e.results[i][0].transcript);
       if (rest === null) continue;
       wakeChime();
@@ -2092,8 +2109,10 @@ function toggleWake() {
   if (wakeOn) {
     addNote('Ascult „Hey Magda”. Cât e pornit, Chrome ascultă microfonul și trimite sunetul la Google. Apasă din nou butonul ca să opresc.');
     startWake();
+    showHeard('…(spune ceva ca să văd că aud)');
   } else {
     stopWake();
+    var hv = document.getElementById('wake-heard'); if (hv) hv.textContent = '';
   }
 }
 
