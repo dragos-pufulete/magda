@@ -2000,7 +2000,7 @@ async function loadHome() {
 // the audio to Google's speech service; the tab must stay open. It pauses while Magda
 // speaks or while you dictate, so she does not wake herself up.
 
-var wakeOn = false, wakeRec = null, wakePaused = false, wakeTimer = null, wakeSupported = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+var wakeFast = 0, wakeOn = false, wakeRec = null, wakePaused = false, wakeTimer = null, wakeSupported = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 
 function wakeNorm(x) {
   return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -2036,6 +2036,14 @@ function wakeChime() {
 }
 
 // Shows what the microphone just heard, so you can see the wake word is really listening.
+function wakeStatus(text, isError) {
+  var el = document.getElementById('wake-heard');
+  if (!el) { showHeard(''); el = document.getElementById('wake-heard'); }
+  clearTimeout(showHeard.t);
+  el.style.color = isError ? 'var(--red)' : 'var(--green)';
+  el.textContent = text;
+}
+
 function showHeard(text) {
   var el = document.getElementById('wake-heard');
   if (!el) {
@@ -2045,7 +2053,8 @@ function showHeard(text) {
     var area = document.querySelector('.input-area');
     area.insertBefore(el, area.firstChild);
   }
-  el.textContent = wakeOn ? '👂 Am auzit: „' + String(text).trim().slice(0, 80) + '”' : '';
+  el.style.color = 'var(--green)';
+  el.textContent = (wakeOn && text) ? '👂 Am auzit: „' + String(text).trim().slice(0, 80) + '”' : '';
   clearTimeout(showHeard.t);
   showHeard.t = setTimeout(function() { el.textContent = ''; }, 6000);
 }
@@ -2079,7 +2088,19 @@ function startWake() {
       return;
     }
   };
+  rec.onstart = function() { wakeStatus('🎤 Pornesc microfonul…'); };
+  rec.onaudiostart = function() { wakeStatus('🎤 Microfon deschis. Spune „Hey Magda”.'); };
+  rec.onspeechstart = function() { wakeStatus('🎤 Te aud…'); };
   rec.onerror = function(e) {
+    var why = {
+      'not-allowed': 'Microfonul e blocat pentru această pagină. Apasă lacătul din bara de adrese și permite microfonul.',
+      'service-not-allowed': 'Chrome nu permite recunoașterea vocală pe această pagină.',
+      'audio-capture': 'Nu găsesc niciun microfon. Verifică microfonul ales în Windows.',
+      'network': 'Recunoașterea vocală are nevoie de internet și nu a ajuns la serviciul Google.',
+      'language-not-supported': 'Limba română nu e disponibilă pentru recunoaștere în acest Chrome.'
+    }[e.error];
+    if (why) wakeStatus('⚠ ' + why + ' (' + e.error + ')', true);
+    else if (e.error !== 'no-speech' && e.error !== 'aborted') wakeStatus('⚠ Eroare de microfon: ' + e.error, true);
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
       wakeOn = false;
       try { localStorage.setItem('magda_wake', '0'); } catch(x) {}
@@ -2087,8 +2108,11 @@ function startWake() {
       addNote('Nu pot asculta „Hey Magda”: browserul nu a permis microfonul.');
     }
   };
+  var began = Date.now();
   rec.onend = function() {
     if (wakeRec === rec) wakeRec = null;
+    wakeFast = (Date.now() - began < 1500) ? wakeFast + 1 : 0;   // ends at once = something is wrong
+    if (wakeFast >= 4) { wakeStatus('⚠ Microfonul se oprește imediat. Verifică permisiunea și dacă alt program folosește microfonul.', true); return; }
     if (wakeOn && !wakePaused && !listening) { clearTimeout(wakeTimer); wakeTimer = setTimeout(startWake, 300); }
   };
   wakeRec = rec;
@@ -2108,8 +2132,9 @@ function toggleWake() {
   updateWakeBtn();
   if (wakeOn) {
     addNote('Ascult „Hey Magda”. Cât e pornit, Chrome ascultă microfonul și trimite sunetul la Google. Apasă din nou butonul ca să opresc.');
+    wakeFast = 0;
+    wakeStatus('Pornesc… (dacă Chrome întreabă de microfon, apasă Permite)');
     startWake();
-    showHeard('…(spune ceva ca să văd că aud)');
   } else {
     stopWake();
     var hv = document.getElementById('wake-heard'); if (hv) hv.textContent = '';
