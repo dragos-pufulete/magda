@@ -704,6 +704,8 @@ html, body { overscroll-behavior: none; }
 /* Clarifying question buttons */
 .clar-card { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .clar-btn { font-family: inherit; font-size: 13.5px; color: var(--text); background: var(--surface); border: 1px solid var(--border2); border-radius: 999px; padding: 9px 16px; cursor: pointer; transition: border-color .15s, background .15s; }
+.note-line { align-self: center; font-size: 12px; color: var(--text3); text-align: center; padding: 2px 12px; }
+.clar-btn small { display: block; font-size: 11px; color: var(--text3); margin-top: 2px; }
 .clar-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--blue-light); }
 .clar-btn.chosen { border-color: var(--accent); background: var(--blue-light); color: var(--accent); }
 .clar-btn:disabled { cursor: default; opacity: .55; }
@@ -1485,7 +1487,8 @@ async function dispatch(route, text) {
         addMessage('assistant', cmReply, 'TEO', null, null, null, null, null, cmData.operation);
       } else {
         cmReply = cmData.question || ('Teo nu a putut pregăti modificarea' + (cmData.error ? ' (' + cmData.error + ')' : '') + '.');
-        addMessage('assistant', cmReply, 'TEO');
+        if (cmData.options && cmData.options.length) { askChoice(text, route, cmReply, cmData.options, 'TEO'); }
+        else { addMessage('assistant', cmReply, 'TEO'); }
       }
       msgHistory.push({ role: 'assistant', content: cmReply });
     } else if (route.agent === 'TEO' && route.action === 'calendar_add') {
@@ -1539,7 +1542,8 @@ async function dispatch(route, text) {
         addMessage('assistant', manReply, 'TEO', null, null, manData.operations);
       } else {
         manReply = manData.question || ('Teo nu a găsit sarcina pe care o ai în vedere' + (manData.error ? ' (' + manData.error + ')' : '') + '. Poți să o descrii altfel?');
-        addMessage('assistant', manReply, 'TEO');
+        if (manData.options && manData.options.length) { askChoice(text, route, manReply, manData.options, 'TEO'); }
+        else { addMessage('assistant', manReply, 'TEO'); }
       }
       msgHistory.push({ role: 'assistant', content: manReply });
     } else if (route.agent === 'TEO') {
@@ -1572,6 +1576,25 @@ async function dispatch(route, text) {
 
 var pendingClar = null;   // { text, options } while a question is waiting for an answer
 
+// Teach Magda the answer so she does not ask the same thing again.
+async function rememberChoice(text, opt) {
+  if (opt.action === 'chat') return;
+  try {
+    var res = await api('/memory/pref', { op: 'save', text: text, action: opt.action, label: opt.label });
+    var d = await res.json();
+    if (d.saved) addNote('Am reținut: „' + d.keyword + '” înseamnă ' + opt.label.toLowerCase() + '. Data viitoare nu te mai întreb.');
+  } catch(e) { /* remembering is optional */ }
+}
+
+// A quiet line in the conversation, not spoken and not a Magda message.
+function addNote(text) {
+  var n = document.createElement('div');
+  n.className = 'note-line';
+  n.textContent = text;
+  document.getElementById('messages').appendChild(n);
+  scrollBottom();
+}
+
 function clarRoute(opt) {
   if (opt.action === 'chat') return { agent: 'MAGDA', action: null };
   return { agent: 'TEO', action: opt.action, filter: null, filter_label: null, teo_input: null };
@@ -1583,6 +1606,15 @@ function askClarification(text, c) {
   msgHistory.push({ role: 'assistant', content: c.question });
 }
 
+// "Which one do you mean?" with real tasks or events as buttons.
+// A tap re-runs the same request with the chosen item named in it.
+function askChoice(text, route, question, options, agent) {
+  var opts = options.map(function(o) { return { label: o.label, detail: o.detail, pick: o.pick, kind: 'pick', route: route }; });
+  pendingClar = { text: text, options: opts };
+  addMessage('assistant', question, agent, null, null, null, null, null, null, { text: text, options: opts });
+  msgHistory.push({ role: 'assistant', content: question });
+}
+
 function clarNorm(x) {
   return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -1590,7 +1622,25 @@ function clarNorm(x) {
 // Typed or spoken answer to a pending question ("eveniment", "sarcină", the label itself).
 function matchClarAnswer(answer, options) {
   var t = clarNorm(answer);
-  if (!t || t.split(' ').length > 6) return null;
+  if (!t || t.split(' ').length > 8) return null;
+  if (options[0] && options[0].kind === 'pick') {
+    // "prima", "a doua", "ultima"
+    if (/\b(prima|primul|1)\b/.test(t)) return options[0];
+    if (/\b(a doua|al doilea|doua|2)\b/.test(t) && options[1]) return options[1];
+    if (/\b(a treia|al treilea|treia|3)\b/.test(t) && options[2]) return options[2];
+    if (/\b(ultima|ultimul)\b/.test(t)) return options[options.length - 1];
+    // whole label said, or the words that tell the options apart ("cea de net")
+    var words = t.split(' ').filter(function(w) { return w.length >= 3; });
+    var scores = options.map(function(o) {
+      var lbl = ' ' + clarNorm(o.label) + ' ';
+      if (t === clarNorm(o.label)) return 99;
+      return words.filter(function(w) { return lbl.indexOf(' ' + w + ' ') >= 0; }).length;
+    });
+    var best = Math.max.apply(null, scores);
+    if (best <= 0) return null;
+    var idx = scores.reduce(function(acc, v, i) { if (v === best) acc.push(i); return acc; }, []);
+    return idx.length === 1 ? options[idx[0]] : null;
+  }
   var syn = {
     add: /\b(sarcin|task|todoist|de facut|reminder|amintire)/,
     manage: /\b(sarcin|task|todoist)/,
@@ -1618,7 +1668,12 @@ async function answerClarification(text, opt) {
   msgHistory.push({ role: 'user', content: opt.label });
   showTyping();
   try {
-    await dispatch(clarRoute(opt), text);
+    if (opt.kind === 'pick') {
+      await dispatch(opt.route, text + ' (mă refer la: ' + opt.pick + ')');
+    } else {
+      await dispatch(clarRoute(opt), text);
+      rememberChoice(text, opt);
+    }
   } catch(e) {
     hideTyping();
     addMessage('assistant', 'Nu am putut contacta serverul Magda. Verifică dacă Worker-ul din Cloudflare este publicat și funcționează.');
@@ -1637,6 +1692,11 @@ function makeClarCard(clar) {
     var b = document.createElement('button');
     b.className = 'clar-btn';
     b.textContent = opt.label;
+    if (opt.detail) {
+      var sm = document.createElement('small');
+      sm.textContent = opt.detail;
+      b.appendChild(sm);
+    }
     b.onclick = function() {
       if (busy) return;
       card.querySelectorAll('button').forEach(function(x) { x.disabled = true; });
