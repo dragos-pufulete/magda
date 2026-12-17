@@ -639,13 +639,14 @@ html, body { overscroll-behavior: none; }
 .home { width: 100%; max-width: 1000px; margin: 0 auto; padding: 8px 0 24px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
 .home-orb { width: 190px; margin-top: 4px; }
 .home h2 { font-size: 24px; font-weight: 600; letter-spacing: -.3px; }
-.home-sub { font-size: 14px; color: var(--text2); line-height: 1.6; max-width: 520px; min-height: 22px; }
+.home-sub { font-size: 14px; text-align: center; color: var(--text2); line-height: 1.6; max-width: 520px; min-height: 22px; }
 .panels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; width: 100%; text-align: left; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; min-height: 124px; display: flex; flex-direction: column; gap: 6px; }
 .panel[data-go] { cursor: pointer; transition: border-color .15s, transform .15s; }
 .panel[data-go]:hover { border-color: var(--accent); transform: translateY(-1px); }
 .panel-title { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
 .panel-title i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.panel-agent { font-size: 11px; color: var(--text3); margin-top: -3px; line-height: 1.35; }
 .panel-body { font-size: 13px; line-height: 1.55; color: var(--text); display: flex; flex-direction: column; gap: 4px; }
 .panel-row { display: flex; justify-content: space-between; gap: 8px; }
 .panel-row span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1638,18 +1639,14 @@ function renderHome() {
     '<circle class="o-r3" cx="100" cy="100" r="58"/><circle class="o-core" cx="100" cy="100" r="40"/>' +
     '<path class="o-wave" d="M70 100 L78 100 L84 86 L92 114 L100 80 L108 120 L116 92 L122 100 L130 100"/></svg></div>' +
     '<h2>' + homeGreeting() + '</h2>' +
-    '<div class="home-sub" id="home-sub">Spune sau scrie ce ai nevoie. Te trimit la agentul potrivit.</div>' +
+    '<div class="home-sub" id="home-sub"></div>' +
     '<div class="panels">' +
-      '<div class="panel" data-go="Ce am de făcut astăzi?"><div class="panel-title" style="color:var(--red)"><i style="background:var(--red)"></i>Teo · azi</div><div class="panel-body" id="pn-tasks"><span class="panel-muted">Se încarcă…</span></div></div>' +
-      '<div class="panel" data-go="Ce am în calendar azi și mâine?"><div class="panel-title" style="color:var(--accent)"><i style="background:var(--accent)"></i>Calendar</div><div class="panel-body" id="pn-cal"><span class="panel-muted">Se încarcă…</span></div></div>' +
-      '<div class="panel" style="opacity:.6"><div class="panel-title" style="color:var(--amber)"><i style="background:var(--amber)"></i>Emma · email</div><div class="panel-body"><span class="panel-muted">Planificat. Va sorta emailurile și va pregăti răspunsuri.</span></div></div>' +
-      '<div class="panel" style="opacity:.6"><div class="panel-title" style="color:var(--purple)"><i style="background:var(--purple)"></i>Ada · documente</div><div class="panel-body"><span class="panel-muted">Planificat. Va crea documente din exemple și șabloane.</span></div></div>' +
+      '<div class="panel" data-go="Ce am de făcut astăzi?"><div class="panel-title" style="color:var(--red)"><i style="background:var(--red)"></i>Sarcini</div><div class="panel-agent">Teo · Task Execution Organizer</div><div class="panel-body" id="pn-tasks"><span class="panel-muted">Se încarcă…</span></div></div>' +
+      '<div class="panel" data-go="Ce am în calendar azi și mâine?"><div class="panel-title" style="color:var(--accent)"><i style="background:var(--accent)"></i>Calendar</div><div class="panel-agent">Teo · Task Execution Organizer</div><div class="panel-body" id="pn-cal"><span class="panel-muted">Se încarcă…</span></div></div>' +
+      '<div class="panel" style="opacity:.6"><div class="panel-title" style="color:var(--amber)"><i style="background:var(--amber)"></i>E-mail</div><div class="panel-agent">Emma · Email Monitoring &amp; Management Agent</div><div class="panel-body"><span class="panel-muted">Planificat. Va sorta emailurile și va pregăti răspunsuri.</span></div></div>' +
+      '<div class="panel" style="opacity:.6"><div class="panel-title" style="color:var(--purple)"><i style="background:var(--purple)"></i>Documente</div><div class="panel-agent">Ada · Automated Document Agent</div><div class="panel-body"><span class="panel-muted">Planificat. Va crea documente din exemple și șabloane.</span></div></div>' +
     '</div>' +
-    '<div class="chips">' +
-      '<button class="chip" onclick="useChip(this)">Adaugă o sarcină: sună la dentist mâine la 16:00</button>' +
-      '<button class="chip" onclick="useChip(this)">Adaugă în calendar ședință vineri de la 10 la 12</button>' +
-      '<button class="chip" onclick="useChip(this)">Ce poți face?</button>' +
-    '</div>';
+    '';
   el.querySelectorAll('.panel[data-go]').forEach(function(p) {
     p.onclick = function() { askMagda(p.getAttribute('data-go')); };
   });
@@ -1701,26 +1698,25 @@ async function loadHome() {
   }
 
   var sub = document.getElementById('home-sub');
-  if (sub && (data.tasks || data.events)) {
-    var parts = [];
+  if (sub) {
+    var lines = [];
     if (data.tasks) {
       var late = data.tasks.filter(function(t) { return t.due && String(t.due).slice(0, 10) < data.today; }).length;
-      var todayN = nTasks - late;
-      var tp = todayN === 0 ? 'nicio sarcină pentru azi' : todayN === 1 ? 'o sarcină pentru azi' : todayN + ' sarcini pentru azi';
-      if (late) tp += ' și ' + late + (late === 1 ? ' întârziată' : ' întârziate');
-      parts.push(tp);
+      lines.push(nTasks + ' sarcini: ' + (nTasks - late) + ' de făcut azi, ' + late + ' întârziate');
+      var byProj = {};
+      data.tasks.forEach(function(t) { var p = t.project || 'Fără proiect'; byProj[p] = (byProj[p] || 0) + 1; });
+      var plist = Object.keys(byProj).sort(function(x, y) { return byProj[y] - byProj[x]; })
+        .map(function(p) { return byProj[p] + ' pe ' + p; });
+      if (plist.length) lines.push('Teo: ' + plist.join(', '));
     }
     if (data.events) {
       var evToday = data.events.filter(function(e) {
         var day = e.all_day ? e.start : new Date(e.start).toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
         return day === data.today;
       }).length;
-      var evTomorrow = nEv - evToday;
-      var ep = evToday === 0 ? 'niciun eveniment azi' : evToday === 1 ? 'un eveniment azi' : evToday + ' evenimente azi';
-      if (evTomorrow) ep += ' (' + evTomorrow + ' mâine)';
-      parts.push(ep);
+      lines.push(evToday + ' evenimente azi');
     }
-    sub.textContent = 'Ai ' + parts.join(', ') + '.';
+    sub.innerHTML = lines.map(esc).join('<br>');
   }
 }
 
