@@ -701,6 +701,14 @@ html, body { overscroll-behavior: none; }
   .panels { grid-template-columns: 1fr; }
   .panel { min-height: 0; }
 }
+/* Clarifying question buttons */
+.clar-card { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.clar-btn { font-family: inherit; font-size: 13.5px; color: var(--text); background: var(--surface); border: 1px solid var(--border2); border-radius: 999px; padding: 9px 16px; cursor: pointer; transition: border-color .15s, background .15s; }
+.clar-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--blue-light); }
+.clar-btn.chosen { border-color: var(--accent); background: var(--blue-light); color: var(--accent); }
+.clar-btn:disabled { cursor: default; opacity: .55; }
+.clar-btn.chosen:disabled { opacity: 1; }
+@media (max-width: 860px) { .clar-btn { flex: 1 1 100%; padding: 12px 16px; font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { .orb * { animation: none !important; } }
 
 </style>
@@ -976,7 +984,7 @@ function now() {
   return new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
 }
 
-function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, calEvents, calCreate, calChange) {
+function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, calEvents, calCreate, calChange, clarify) {
   hideWelcome();
   if (!restoring) transcript.push({ role: role === 'user' ? 'user' : 'assistant', text: text, agent: agentLabel || null });
   var isUser = role === 'user';
@@ -1035,6 +1043,10 @@ function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, cal
   }
   if (calCreate) {
     wrap.appendChild(makeEventCreateCard(calCreate.event, calCreate.conflicts));
+  }
+
+  if (clarify && !restoring) {
+    wrap.appendChild(makeClarCard(clarify));
   }
 
   msgs.appendChild(wrap);
@@ -1441,29 +1453,7 @@ function hideTyping() {
 
 // ── Send message ──────────────────────────────────────────────────────────────
 
-async function sendMessage() {
-  var input = document.getElementById('msg-input');
-  var text  = input.value.trim();
-  if (!text || busy) return;
-
-  input.value = '';
-  input.style.height = 'auto';
-  busy = true;
-  document.getElementById('send-btn').disabled = true;
-
-  // First message starts session history entry
-  if (msgCount === 0) addToHistory(text);
-  msgCount++;
-
-  addMessage('user', text);
-  msgHistory.push({ role: 'user', content: text });
-  showTyping();
-
-  try {
-    // 1. Route
-    var routeRes = await api('/route', { message: text, history: msgHistory.slice(-8) });
-    var route = await routeRes.json();
-
+async function dispatch(route, text) {
     if (route.agent === 'TEO' && route.action === 'list') {
       // 2-list. TEO: show existing tasks
       var listRes = await api('/teo/list', { filter: route.filter || 'today | overdue' });
@@ -1575,6 +1565,132 @@ async function sendMessage() {
       addMessage('assistant', reply, null);
       msgHistory.push({ role: 'assistant', content: reply });
       api('/memory/learn', { message: text, reply: reply }).catch(function() {});
+    }
+}
+
+// ── Clarifying questions (Phase 2.3) ─────────────────────────────────────────
+
+var pendingClar = null;   // { text, options } while a question is waiting for an answer
+
+function clarRoute(opt) {
+  if (opt.action === 'chat') return { agent: 'MAGDA', action: null };
+  return { agent: 'TEO', action: opt.action, filter: null, filter_label: null, teo_input: null };
+}
+
+function askClarification(text, c) {
+  pendingClar = { text: text, options: c.options };
+  addMessage('assistant', c.question, 'MAGDA', null, null, null, null, null, null, { text: text, options: c.options });
+  msgHistory.push({ role: 'assistant', content: c.question });
+}
+
+function clarNorm(x) {
+  return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// Typed or spoken answer to a pending question ("eveniment", "sarcină", the label itself).
+function matchClarAnswer(answer, options) {
+  var t = clarNorm(answer);
+  if (!t || t.split(' ').length > 6) return null;
+  var syn = {
+    add: /\b(sarcin|task|todoist|de facut|reminder|amintire)/,
+    manage: /\b(sarcin|task|todoist)/,
+    calendar_add: /\b(eveniment|calendar|sedint|intalnir|programar)/,
+    calendar_manage: /\b(eveniment|calendar|sedint|intalnir|programar)/,
+    calendar: /\b(eveniment|calendar)/,
+    list: /\b(lista|vezi|arata)/,
+    chat: /\b(conversati|vorbim|intrebare|nimic|chat)/
+  };
+  var hits = options.filter(function(o) {
+    var lbl = clarNorm(o.label);
+    if (t === lbl) return true;
+    if (syn[o.action] && syn[o.action].test(t)) return true;
+    return t.length >= 4 && lbl.indexOf(t) >= 0;
+  });
+  return hits.length === 1 ? hits[0] : null;
+}
+
+async function answerClarification(text, opt) {
+  if (busy) return;
+  busy = true;
+  document.getElementById('send-btn').disabled = true;
+  pendingClar = null;
+  addMessage('user', opt.label);
+  msgHistory.push({ role: 'user', content: opt.label });
+  showTyping();
+  try {
+    await dispatch(clarRoute(opt), text);
+  } catch(e) {
+    hideTyping();
+    addMessage('assistant', 'Nu am putut contacta serverul Magda. Verifică dacă Worker-ul din Cloudflare este publicat și funcționează.');
+  } finally {
+    saveSession();
+    busy = false;
+    document.getElementById('send-btn').disabled = false;
+    document.getElementById('msg-input').focus();
+  }
+}
+
+function makeClarCard(clar) {
+  var card = document.createElement('div');
+  card.className = 'clar-card';
+  clar.options.forEach(function(opt) {
+    var b = document.createElement('button');
+    b.className = 'clar-btn';
+    b.textContent = opt.label;
+    b.onclick = function() {
+      if (busy) return;
+      card.querySelectorAll('button').forEach(function(x) { x.disabled = true; });
+      b.classList.add('chosen');
+      answerClarification(clar.text, opt);
+    };
+    card.appendChild(b);
+  });
+  return card;
+}
+
+async function sendMessage() {
+  var input = document.getElementById('msg-input');
+  var text  = input.value.trim();
+  if (!text || busy) return;
+
+  // A typed or spoken answer to a waiting question works like pressing the button.
+  if (pendingClar) {
+    var picked = matchClarAnswer(text, pendingClar.options);
+    if (picked) {
+      var orig = pendingClar.text;
+      input.value = '';
+      input.style.height = 'auto';
+      document.querySelectorAll('.clar-card button').forEach(function(x) { x.disabled = true; });
+      answerClarification(orig, picked);
+      return;
+    }
+    pendingClar = null;
+    document.querySelectorAll('.clar-card button').forEach(function(x) { x.disabled = true; });
+  }
+
+  input.value = '';
+  input.style.height = 'auto';
+  busy = true;
+  document.getElementById('send-btn').disabled = true;
+
+  // First message starts session history entry
+  if (msgCount === 0) addToHistory(text);
+  msgCount++;
+
+  addMessage('user', text);
+  msgHistory.push({ role: 'user', content: text });
+  showTyping();
+
+  try {
+    // 1. Route
+    var routeRes = await api('/route', { message: text, history: msgHistory.slice(-8) });
+    var route = await routeRes.json();
+
+    if (route.needs_clarification) {
+      hideTyping();
+      askClarification(text, route.needs_clarification);
+    } else {
+      await dispatch(route, text);
     }
   } catch(e) {
     hideTyping();
