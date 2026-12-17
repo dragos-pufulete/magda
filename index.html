@@ -1703,9 +1703,24 @@ async function loadHome() {
   var sub = document.getElementById('home-sub');
   if (sub && (data.tasks || data.events)) {
     var parts = [];
-    if (data.tasks)  parts.push(nTasks === 0 ? 'nicio sarcină pentru azi' : nTasks === 1 ? 'o sarcină pentru azi' : nTasks + ' sarcini pentru azi');
-    if (data.events) parts.push(nEv === 0 ? 'niciun eveniment în următoarele zile' : nEv === 1 ? 'un eveniment în calendar' : nEv + ' evenimente în calendar');
-    sub.textContent = 'Ai ' + parts.join(' și ') + '.';
+    if (data.tasks) {
+      var late = data.tasks.filter(function(t) { return t.due && String(t.due).slice(0, 10) < data.today; }).length;
+      var todayN = nTasks - late;
+      var tp = todayN === 0 ? 'nicio sarcină pentru azi' : todayN === 1 ? 'o sarcină pentru azi' : todayN + ' sarcini pentru azi';
+      if (late) tp += ' și ' + late + (late === 1 ? ' întârziată' : ' întârziate');
+      parts.push(tp);
+    }
+    if (data.events) {
+      var evToday = data.events.filter(function(e) {
+        var day = e.all_day ? e.start : new Date(e.start).toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
+        return day === data.today;
+      }).length;
+      var evTomorrow = nEv - evToday;
+      var ep = evToday === 0 ? 'niciun eveniment azi' : evToday === 1 ? 'un eveniment azi' : evToday + ' evenimente azi';
+      if (evTomorrow) ep += ' (' + evTomorrow + ' mâine)';
+      parts.push(ep);
+    }
+    sub.textContent = 'Ai ' + parts.join(', ') + '.';
   }
 }
 
