@@ -1542,6 +1542,14 @@ async function dispatch(route, text) {
         addMessage('assistant', listReply, 'TEO', null, listData.tasks);
       }
       msgHistory.push({ role: 'assistant', content: listReply });
+    } else if (route.action === 'personality') {
+      // 2-personality. MAGDA: change how she talks (saved in memory)
+      var psRes = await api('/personality', { op: 'chat', message: text });
+      var psData = await psRes.json();
+      hideTyping();
+      var psReply = psData.reply || ('Nu am putut schimba stilul' + (psData.error ? ' (' + psData.error + ')' : '') + '.');
+      addMessage('assistant', psReply, null);
+      msgHistory.push({ role: 'assistant', content: psReply });
     } else if (route.agent === 'TEO' && route.action === 'project') {
       // 2-project. TEO: create / rename / archive / delete a Todoist project after approval
       var prRes = await api('/teo/project-plan', { message: text, history: msgHistory.slice(-8) });
