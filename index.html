@@ -1207,21 +1207,25 @@ function makeEventCreateCard(ev, conflicts) {
   return card;
 }
 
+var PROJECT_COLOR_HEX = { berry_red:'#B8255F', red:'#DC4C3E', orange:'#C77100', yellow:'#B29104', olive_green:'#949C31', lime_green:'#65A33A', green:'#369307', mint_green:'#42A393', teal:'#148FAD', sky_blue:'#319DC0', light_blue:'#6988A4', blue:'#4180FF', grape:'#692EC2', violet:'#CA3FEE', lavender:'#A4698C', magenta:'#E05095', salmon:'#C9766F', charcoal:'#808080', grey:'#999999', taupe:'#8F7A69' };
+var PROJECT_COLOR_RO = { berry_red:'roșu închis', red:'roșu', orange:'portocaliu', yellow:'galben', olive_green:'verde măsliniu', lime_green:'verde deschis', green:'verde', mint_green:'verde mentă', teal:'turcoaz', sky_blue:'albastru cer', light_blue:'albastru deschis', blue:'albastru', grape:'mov închis', violet:'mov', lavender:'lavandă', magenta:'roz', salmon:'somon', charcoal:'negru', grey:'gri', taupe:'bej' };
+
 function makeProjectCard(o) {
-  var del = o.op === 'delete', arch = o.op === 'archive', add = o.op === 'create';
+  var del = o.op === 'delete', arch = o.op === 'archive', add = o.op === 'create', rec = o.op === 'recolor';
   var card = document.createElement('div');
   card.className = 'plan-card';
   var header = document.createElement('div');
   header.className = 'plan-header';
-  header.textContent = (add ? 'Proiect nou pregătit' : del ? 'Ștergere de proiect pregătită' : arch ? 'Arhivare pregătită' : 'Redenumire pregătită') + ' · aprobă pentru a o aplica în Todoist';
+  header.textContent = (add ? 'Proiect nou pregătit' : del ? 'Ștergere de proiect pregătită' : arch ? 'Arhivare pregătită' : rec ? 'Schimbare de culoare pregătită' : 'Redenumire pregătită') + ' · aprobă pentru a o aplica în Todoist';
   card.appendChild(header);
   var row = document.createElement('div');
   row.className = 'plan-row';
-  var verb = add ? 'Creează' : del ? 'Șterge' : arch ? 'Arhivează' : 'Redenumește';
+  var verb = add ? 'Creează' : del ? 'Șterge' : arch ? 'Arhivează' : rec ? 'Colorează' : 'Redenumește';
+  var dot = o.color && PROJECT_COLOR_HEX[o.color] ? '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 6px;background:' + PROJECT_COLOR_HEX[o.color] + '"></span>' + esc(PROJECT_COLOR_RO[o.color] || o.color) : '';
   var title = add ? o.name : o.name;
-  row.innerHTML = '<div style="width:18px;text-align:center">' + (add ? '＋' : del ? '🗑' : arch ? '📦' : '✎') + '</div>' +
+  row.innerHTML = '<div style="width:18px;text-align:center">' + (add ? '＋' : del ? '🗑' : arch ? '📦' : rec ? '🎨' : '✎') + '</div>' +
     '<div class="plan-name"' + (del ? ' style="color:var(--red)"' : '') + '><b>' + verb + '</b> proiectul „' + esc(title) + '”' +
-    (o.new_name ? ' → „' + esc(o.new_name) + '”' : '') + '</div>' +
+    (o.new_name ? ' → „' + esc(o.new_name) + '”' : '') + (dot ? ' ·' + dot : '') + '</div>' +
     (add && o.parent ? '<div class="plan-when">în ' + esc(o.parent) + '</div>' : '');
   card.appendChild(row);
   if ((del || arch) && typeof o.open_tasks === 'number') {
@@ -1250,8 +1254,9 @@ function makeProjectCard(o) {
       footer.innerHTML = '';
       var done = document.createElement('div');
       done.className = 'exec-result exec-ok';
-      done.textContent = add ? '✓ Proiect creat în Todoist' : del ? '✓ Proiect șters din Todoist' : arch ? '✓ Proiect arhivat în Todoist' : '✓ Proiect redenumit în Todoist';
+      done.textContent = add ? '✓ Proiect creat în Todoist' : del ? '✓ Proiect șters din Todoist' : arch ? '✓ Proiect arhivat în Todoist' : rec ? '✓ Culoare schimbată în Todoist' : '✓ Proiect redenumit în Todoist';
       footer.appendChild(done);
+      if (d.rules_note) addNote(d.rules_note);
     } catch(err) {
       ok.disabled = false; no.disabled = false; ok.textContent = 'Reîncearcă';
       var m = footer.querySelector('.exec-err-msg');
