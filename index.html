@@ -708,6 +708,9 @@ html, body { overscroll-behavior: none; }
 .icon-btn.active .wake-dot { background: var(--green); animation: breathe 2s ease-in-out infinite; }
 .wake-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text3); }
 @media (max-width: 860px) { .wake-lbl { display: none; } }
+.group-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text2); border-top: 1px solid var(--border); }
+.group-head:first-of-type { border-top: none; }
+.group-count { font-family: var(--mono); font-weight: 500; color: var(--text3); }
 /* Clarifying question buttons */
 .clar-card { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .clar-btn { font-family: inherit; font-size: 13.5px; color: var(--text); background: var(--surface); border: 1px solid var(--border2); border-radius: 999px; padding: 9px 16px; cursor: pointer; transition: border-color .15s, background .15s; }
@@ -1445,15 +1448,33 @@ function makeTaskList(tasks) {
   header.textContent = tasks.length + (tasks.length === 1 ? ' sarcină' : ' sarcini') + ' în Todoist';
   card.appendChild(header);
 
+  // Grouped by project: biggest group first, Inbox last.
+  var groups = {}, order = [];
   tasks.forEach(function(t) {
-    var row = document.createElement('div');
-    row.className = 'plan-row';
-    row.innerHTML =
-      '<div class="pri pri-' + esc(t.priority || 1) + '"></div>' +
-      '<div class="plan-name">' + esc(t.content) + '</div>' +
-      '<div class="plan-proj">' + esc(t.project || 'Inbox') + '</div>' +
-      '<div class="plan-when">' + esc((t.recurring ? '↻ ' : '') + dueLabel(t)) + '</div>';
-    card.appendChild(row);
+    var name = t.project || 'Inbox';
+    if (!groups[name]) { groups[name] = []; order.push(name); }
+    groups[name].push(t);
+  });
+  order.sort(function(x, y) {
+    if (x === 'Inbox') return 1;
+    if (y === 'Inbox') return -1;
+    return groups[y].length - groups[x].length;
+  });
+
+  order.forEach(function(name) {
+    var head = document.createElement('div');
+    head.className = 'group-head';
+    head.innerHTML = '<span>' + esc(name) + '</span><span class="group-count">' + groups[name].length + '</span>';
+    card.appendChild(head);
+    groups[name].forEach(function(t) {
+      var row = document.createElement('div');
+      row.className = 'plan-row';
+      row.innerHTML =
+        '<div class="pri pri-' + esc(t.priority || 1) + '"></div>' +
+        '<div class="plan-name">' + esc(t.content) + '</div>' +
+        '<div class="plan-when">' + esc((t.recurring ? '↻ ' : '') + dueLabel(t)) + '</div>';
+      card.appendChild(row);
+    });
   });
   return card;
 }
@@ -1978,10 +1999,10 @@ async function loadHome() {
       var late = data.tasks.filter(function(t) { return t.due && String(t.due).slice(0, 10) < data.today; }).length;
       lines.push(nTasks + ' sarcini: ' + (nTasks - late) + ' de făcut azi, ' + late + ' întârziate');
       var byProj = {};
-      data.tasks.forEach(function(t) { var p = t.project || 'Fără proiect'; byProj[p] = (byProj[p] || 0) + 1; });
+      data.tasks.forEach(function(t) { var p = t.project || 'Inbox'; byProj[p] = (byProj[p] || 0) + 1; });
       var plist = Object.keys(byProj).sort(function(x, y) { return byProj[y] - byProj[x]; })
-        .map(function(p) { return byProj[p] + ' pe ' + p; });
-      if (plist.length) lines.push('Teo: ' + plist.join(', '));
+        .map(function(p) { return byProj[p] + ' ' + p; });
+      if (plist.length) lines.push(plist.join(', '));
     }
     if (data.events) {
       var evToday = data.events.filter(function(e) {
