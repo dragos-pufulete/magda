@@ -711,6 +711,47 @@ html, body { overscroll-behavior: none; }
 .group-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text2); border-top: 1px solid var(--border); }
 .group-head:first-of-type { border-top: none; }
 .group-count { font-family: var(--mono); font-weight: 500; color: var(--text3); }
+
+/* Sidebar nav button and the rules editor */
+.nav-btn { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 1px solid transparent; color: var(--text2); font-family: inherit; font-size: 13px; padding: 8px 10px; border-radius: 8px; cursor: pointer; text-align: left; }
+.nav-btn:hover { background: var(--bg); color: var(--text); }
+.nav-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; flex-shrink: 0; }
+.modal-back { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.55); align-items: center; justify-content: center; padding: 16px; }
+.modal-back.open { display: flex; }
+.modal { background: var(--surface); border: 1px solid var(--border2); border-radius: 16px; width: min(640px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; overflow: hidden; }
+.modal-head { display: flex; justify-content: space-between; gap: 12px; padding: 16px 18px 12px; border-bottom: 1px solid var(--border); }
+.modal-head h3 { font-size: 16px; font-weight: 600; }
+.modal-head p { font-size: 12.5px; color: var(--text2); margin-top: 4px; line-height: 1.5; }
+.modal-x { background: none; border: none; color: var(--text2); font-size: 16px; cursor: pointer; width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; }
+.modal-x:hover { background: var(--bg); }
+.modal-body { overflow-y: auto; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
+.modal label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+.modal input[type=text], .modal select { width: 100%; font-family: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--border2); border-radius: 8px; padding: 9px 10px; }
+.modal input:focus, .modal select:focus { outline: none; border-color: var(--accent); }
+.btn-small { font-family: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--border2); border-radius: 8px; padding: 9px 14px; cursor: pointer; white-space: nowrap; }
+.btn-small:hover { border-color: var(--accent); }
+.btn-small.primary { background: var(--blue-dark); border-color: var(--blue-dark); color: #fff; }
+.rules-test-row { display: flex; gap: 8px; }
+.rules-test-out { font-size: 13px; margin-top: 6px; min-height: 18px; color: var(--text2); }
+.rules-test-out.hit { color: var(--green); }
+.rules-list { display: flex; flex-direction: column; gap: 8px; }
+.rule-item { display: flex; align-items: center; gap: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.rule-item.testhit { border-color: var(--green); }
+.rule-main { flex: 1; min-width: 0; }
+.rule-kws { display: flex; flex-wrap: wrap; gap: 4px; }
+.rule-kw { font-size: 12px; background: var(--blue-light); color: var(--accent); border-radius: 999px; padding: 2px 9px; }
+.rule-to { font-size: 12.5px; color: var(--text2); margin-top: 5px; }
+.rule-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.rule-actions button { background: none; border: 1px solid var(--border); color: var(--text2); border-radius: 8px; width: 34px; height: 34px; cursor: pointer; font-size: 14px; }
+.rule-actions button:hover { border-color: var(--accent); color: var(--text); }
+.rule-actions .del:hover { border-color: var(--red); color: var(--red); }
+.rule-form { border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.rule-form-title { font-size: 13px; font-weight: 600; }
+.rule-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rule-form-msg { font-size: 12.5px; color: var(--red); min-height: 16px; }
+.rule-form-actions { display: flex; gap: 8px; }
+.rules-empty { font-size: 13px; color: var(--text3); text-align: center; padding: 10px; }
+@media (max-width: 860px) { .modal-back { padding: 0; align-items: flex-end; } .modal { width: 100%; max-height: 92dvh; border-radius: 16px 16px 0 0; } .rule-form-row { grid-template-columns: 1fr; } }
 /* Clarifying question buttons */
 .clar-card { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .clar-btn { font-family: inherit; font-size: 13.5px; color: var(--text); background: var(--surface); border: 1px solid var(--border2); border-radius: 999px; padding: 9px 16px; cursor: pointer; transition: border-color .15s, background .15s; }
@@ -728,6 +769,34 @@ html, body { overscroll-behavior: none; }
 <body>
 
 <div class="scrim" onclick="toggleSidebar(false)"></div>
+<div class="modal-back" id="rules-modal" onclick="if(event.target===this)closeRules()">
+  <div class="modal" role="dialog" aria-label="Reguli pentru sarcini">
+    <div class="modal-head">
+      <div><h3>Reguli pentru sarcini</h3><p>Când o sarcină nouă conține unul din cuvinte, Teo o pune în proiectul ales și îi dă prioritatea aleasă.</p></div>
+      <button class="modal-x" onclick="closeRules()" aria-label="Închide">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="rules-test">
+        <label for="rules-test-in">Încearcă o propoziție</label>
+        <div class="rules-test-row"><input id="rules-test-in" type="text" placeholder="de ex. sună la dentist mâine" autocomplete="off"><button class="btn-small" onclick="testRule()">Testează</button></div>
+        <div class="rules-test-out" id="rules-test-out"></div>
+      </div>
+      <div class="rules-list" id="rules-list"></div>
+      <div class="rule-form" id="rule-form">
+        <div class="rule-form-title" id="rule-form-title">Regulă nouă</div>
+        <label for="rf-kw">Cuvinte-cheie, separate prin virgulă</label>
+        <input id="rf-kw" type="text" placeholder="dentist, doctor, analize" autocomplete="off">
+        <div class="rule-form-row">
+          <div><label for="rf-proj">Proiect</label><select id="rf-proj"></select></div>
+          <div><label for="rf-pri">Prioritate</label><select id="rf-pri"><option value="">Fără</option><option value="High">Mare</option><option value="Medium">Medie</option><option value="Low">Mică</option></select></div>
+        </div>
+        <div class="rule-form-msg" id="rf-msg"></div>
+        <div class="rule-form-actions"><button class="btn-small primary" onclick="saveRule()">Salvează</button><button class="btn-small" onclick="resetRuleForm()">Anulează</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Sidebar -->
 <aside class="sidebar">
   <div class="logo">
@@ -779,6 +848,14 @@ html, body { overscroll-behavior: none; }
       </div>
       <span class="agent-pill pill-soon">Faza 5</span>
     </div>
+  </div>
+
+  <div class="sidebar-section" style="margin-top:8px">
+    <div class="section-label">Setări</div>
+    <button class="nav-btn" onclick="openRules()">
+      <svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
+      Reguli pentru sarcini
+    </button>
   </div>
 
   <div class="sidebar-section" style="margin-top:8px">
@@ -2179,6 +2256,127 @@ try { wakeOn = wakeSupported && localStorage.getItem('magda_wake') === '1'; } ca
 updateWakeBtn();
 // Browsers only allow the microphone after a click on the page, so a saved "on" starts at the first tap.
 if (wakeOn) document.addEventListener('click', function once() { document.removeEventListener('click', once); startWake(); }, { once: true });
+
+
+// ── Task rules editor (Phase 3.3) ─────────────────────────────────────────────
+
+var rulesData = { rules: [], projects: [] }, editingRule = null, lastTestRule = null;
+var PRI_RO_LABEL = { High: 'prioritate mare', Medium: 'prioritate medie', Low: 'prioritate mică' };
+
+async function rulesApi(payload) {
+  var res = await api('/rules', payload);
+  var d = await res.json();
+  if (d.rules) rulesData = d;
+  return d;
+}
+
+async function openRules() {
+  toggleSidebar(false);
+  document.getElementById('rules-modal').classList.add('open');
+  document.getElementById('rules-list').innerHTML = '<div class="rules-empty">Se încarcă…</div>';
+  resetRuleForm();
+  try {
+    var d = await rulesApi({ op: 'list' });
+    if (d.error && !d.rules) throw new Error(d.error);
+    renderRules();
+  } catch(e) {
+    document.getElementById('rules-list').innerHTML = '<div class="rules-empty">Nu am putut citi regulile: ' + esc(e.message) + '</div>';
+  }
+}
+
+function closeRules() { document.getElementById('rules-modal').classList.remove('open'); }
+
+function renderRules() {
+  var list = document.getElementById('rules-list');
+  list.innerHTML = '';
+  if (!rulesData.rules.length) {
+    list.innerHTML = '<div class="rules-empty">Nu ai nicio regulă încă. Adaugă una mai jos.</div>';
+  }
+  rulesData.rules.forEach(function(r) {
+    var el = document.createElement('div');
+    el.className = 'rule-item' + (lastTestRule === r.id ? ' testhit' : '');
+    var to = [];
+    if (r.project) to.push(esc(r.project));
+    if (r.priority) to.push(PRI_RO_LABEL[r.priority]);
+    el.innerHTML =
+      '<div class="rule-main"><div class="rule-kws">' + r.keywords.map(function(k) { return '<span class="rule-kw">' + esc(k) + '</span>'; }).join('') + '</div>' +
+      '<div class="rule-to">→ ' + to.join(' · ') + '</div></div>' +
+      '<div class="rule-actions"><button title="Editează" aria-label="Editează">✎</button><button class="del" title="Șterge" aria-label="Șterge">🗑</button></div>';
+    var btns = el.querySelectorAll('button');
+    btns[0].onclick = function() { editRule(r); };
+    btns[1].onclick = function() { deleteRule(r); };
+    list.appendChild(el);
+  });
+  // project dropdown from the real Todoist projects
+  var sel = document.getElementById('rf-proj');
+  var keep = sel.value;
+  sel.innerHTML = '<option value="">Fără</option>' + rulesData.projects.map(function(p) { return '<option>' + esc(p) + '</option>'; }).join('');
+  sel.value = keep;
+  if (rulesData.projects_error) document.getElementById('rf-msg').textContent = 'Nu am putut citi proiectele din Todoist (' + rulesData.projects_error + ').';
+}
+
+function resetRuleForm() {
+  editingRule = null;
+  document.getElementById('rule-form-title').textContent = 'Regulă nouă';
+  document.getElementById('rf-kw').value = '';
+  document.getElementById('rf-proj').value = '';
+  document.getElementById('rf-pri').value = '';
+  document.getElementById('rf-msg').textContent = '';
+}
+
+function editRule(r) {
+  editingRule = r.id;
+  document.getElementById('rule-form-title').textContent = 'Editează regula';
+  document.getElementById('rf-kw').value = r.keywords.join(', ');
+  document.getElementById('rf-proj').value = r.project || '';
+  document.getElementById('rf-pri').value = r.priority || '';
+  document.getElementById('rf-msg').textContent = '';
+  document.getElementById('rf-kw').focus();
+}
+
+async function saveRule() {
+  var msg = document.getElementById('rf-msg');
+  msg.textContent = '';
+  try {
+    var d = await rulesApi({ op: 'save', id: editingRule, keywords: document.getElementById('rf-kw').value,
+      project: document.getElementById('rf-proj').value || null, priority: document.getElementById('rf-pri').value || null });
+    if (d.error) { msg.textContent = d.error; return; }
+    resetRuleForm();
+    renderRules();
+  } catch(e) { msg.textContent = 'Nu s-a putut salva: ' + e.message; }
+}
+
+async function deleteRule(r) {
+  if (!confirm('Ștergi regula „' + r.keywords.join(', ') + '”?')) return;
+  try { await rulesApi({ op: 'delete', id: r.id }); if (editingRule === r.id) resetRuleForm(); renderRules(); }
+  catch(e) { document.getElementById('rf-msg').textContent = 'Nu s-a putut șterge: ' + e.message; }
+}
+
+async function testRule() {
+  var text = document.getElementById('rules-test-in').value.trim();
+  var out = document.getElementById('rules-test-out');
+  if (!text) return;
+  try {
+    var d = await rulesApi({ op: 'test', text: text });
+    var hit = d.test;
+    var fired = hit ? rulesData.rules.filter(function(r) { return hit.label && describeRuleLabel(r) === hit.label; })[0] : null;
+    lastTestRule = fired ? fired.id : null;
+    out.className = 'rules-test-out' + (hit ? ' hit' : '');
+    out.textContent = hit
+      ? 'Se aplică: ' + [hit.project, hit.priority ? PRI_RO_LABEL[hit.priority] : null].filter(Boolean).join(', ') + '.'
+      : 'Nicio regulă nu se aplică. Sarcina ar merge în proiectul ales de Teo.';
+    renderRules();
+  } catch(e) { out.textContent = 'Nu am putut testa: ' + e.message; }
+}
+
+function describeRuleLabel(r) {
+  var parts = [];
+  if (r.project) parts.push(r.project);
+  if (r.priority) parts.push(PRI_RO_LABEL[r.priority]);
+  return '„' + r.keywords.join('”, „') + '” → ' + parts.join(', ');
+}
+
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeRules(); });
 
 updateThemeBtn();
 renderHome();
