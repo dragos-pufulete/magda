@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0B1220">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Magda">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("magda_theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script>
 <title>Magda</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2377,6 +2384,13 @@ function describeRuleLabel(r) {
 }
 
 document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeRules(); });
+
+// Installable app: the service worker lets the page open instantly and be added to the home screen.
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('sw.js').catch(function() { /* optional */ });
+  });
+}
 
 updateThemeBtn();
 renderHome();
