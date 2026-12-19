@@ -3033,12 +3033,19 @@ async function docFlow(text, over) {
   var ctx;
   if (over && docCtx) ctx = docCtx;
   else {
-    ctx = { text: text, attachments: attachments.slice(), drive_ids: driveSources.map(function(d) { return d.id; }) };
+    var fresh = attachments.length || driveSources.length;
+    var prev = (!fresh && docCtx && docCtx.lastPlan) ? docCtx.lastPlan : null;
+    ctx = { text: text, attachments: fresh ? attachments.slice() : (prev ? docCtx.attachments : []), drive_ids: fresh ? driveSources.map(function(d) { return d.id; }) : (prev ? docCtx.drive_ids : []), previous: null };
+    if (prev) {
+      // A change to the document just made ("refă-l pe template-ul X"): same sources, previous text as the starting point.
+      var ptxt = prev.html ? prev.html.replace(/<(br|\/p|\/h[1-3]|\/li|\/tr)\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, '') : Object.keys(prev.fields || {}).map(function(k) { return k + ' = ' + prev.fields[k]; }).join('\n');
+      ctx.previous = { title: prev.title, mode: prev.mode, text: ptxt };
+    }
     docCtx = ctx;
     attachments = []; driveSources = []; renderSrcChips();
     document.getElementById('msg-input').placeholder = 'Scrie un mesaj…';
   }
-  var body = { message: ctx.text, attachments: ctx.attachments, drive_ids: ctx.drive_ids };
+  var body = { message: ctx.text, attachments: ctx.attachments, drive_ids: ctx.drive_ids, previous: ctx.previous };
   if (over) for (var k in over) body[k] = over[k];
   var reply;
   try {
@@ -3052,6 +3059,7 @@ async function docFlow(text, over) {
       reply = d.question;
       addMessage('assistant', reply, 'ADA', null, null, null, null, null, null, null, null, { choices: d });
     } else {
+      docCtx.lastPlan = d.plan;
       reply = 'Ada a pregătit „' + d.plan.title + '”. Verifică și aprobă ca să-l creeze în Drive.';
       addMessage('assistant', reply, 'ADA', null, null, null, null, null, null, null, null, { plan: d.plan });
     }
@@ -3090,7 +3098,8 @@ function makeDocCard(plan) {
   header.textContent = '📄 ' + plan.title + ' · ' + plan.doc_type;
   card.appendChild(header);
 
-  var how = plan.mode === 'template' ? 'Folosește șablonul „' + plan.template.name + '”.'
+  var how = plan.template && plan.template.layout ? 'Folosește șablonul „' + plan.template.name + '” (antet și subsol)' + (plan.examples.length ? ', cu textul scris ca în „' + plan.examples.join('”, „') + '”.' : '.')
+          : plan.mode === 'template' ? 'Folosește șablonul „' + plan.template.name + '”.'
           : plan.mode === 'example' ? 'Fără șablon: urmează exemplul „' + plan.examples.join('”, „') + '”.'
           : 'Nu am găsit șablon sau exemplu, deci Ada a scris un document nou.';
   var sub = document.createElement('div');
