@@ -188,6 +188,31 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; height: 1
 .doc-done .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .doc-done a { text-decoration: none; }
 
+/* E-mail accounts (Phase 5) */
+.mail-acc { display: flex; align-items: center; gap: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.mail-acc.off { opacity: .6; }
+.mail-main { flex: 1; min-width: 0; }
+.mail-name { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mail-addr { font-size: 12.5px; color: var(--text2); margin-top: 2px; word-break: break-all; }
+.mail-note { font-size: 12px; color: var(--text3); margin-top: 3px; }
+.mail-state { font-size: 11.5px; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--border); color: var(--text3); font-weight: 500; }
+.mail-state.ok { background: var(--green-lt); color: var(--green); border-color: var(--green-brd); }
+.mail-state.bad { background: var(--red-light); color: var(--red); border-color: var(--red-brd); }
+.mail-help { font-size: 12.5px; color: var(--text2); line-height: 1.55; background: var(--bg); border: 1px dashed var(--border2); border-radius: 10px; padding: 10px 12px; }
+.mail-help code { font-size: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; user-select: all; }
+.sw { position: relative; width: 44px; height: 26px; flex-shrink: 0; }
+.sw input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+.sw span { position: absolute; inset: 0; background: var(--border2); border-radius: 999px; transition: background .15s; }
+.sw span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.sw input:checked + span { background: var(--green); }
+.sw input:checked + span::after { transform: translateX(18px); }
+.sw input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mail-row { display: flex; flex-direction: column; gap: 1px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.mail-row:last-child { border-bottom: 0; }
+.mail-row b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-row span { color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-row small { color: var(--text3); font-size: 11px; }
+
 .agent-row {
   display: flex;
   align-items: center;
@@ -897,6 +922,29 @@ body[data-speaking="1"] .stop-btn { display: block; }
 </div>
 
 
+<div class="modal-back" id="mail-modal" onclick="if(event.target===this)closeMail()">
+  <div class="modal" role="dialog" aria-label="Conturi de e-mail">
+    <div class="modal-head">
+      <div><h3>Conturi de e-mail</h3><p>Emma citește doar, nu poate scrie, șterge sau trimite nimic. Un cont oprit rămâne salvat cu toate setările, dar Emma nu îl mai atinge.</p></div>
+      <button class="modal-x" onclick="closeMail()" aria-label="Închide">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="mail-banner"></div>
+      <div class="rules-list" id="mail-list"></div>
+      <div class="rule-form" id="mail-form">
+        <div class="rule-form-title" id="mail-form-title">Cont nou</div>
+        <div class="rule-form-row">
+          <div><label for="mf-label">Nume afișat</label><input id="mf-label" type="text" placeholder="Personal, Serviciu…" autocomplete="off" maxlength="40"></div>
+          <div id="mf-ref-wrap"><label for="mf-ref">Nume pentru secret (litere mari, fără spații)</label><input id="mf-ref" type="text" placeholder="PERSONAL" autocomplete="off" maxlength="12" style="text-transform:uppercase"></div>
+        </div>
+        <div><label for="mf-note">Notă (opțional)</label><input id="mf-note" type="text" placeholder="de ex. adresa de lucru" autocomplete="off" maxlength="200"></div>
+        <div class="rule-form-msg" id="mf-msg"></div>
+        <div class="rule-form-actions"><button class="btn-small primary" onclick="saveMailAcc()">Salvează</button><button class="btn-small" onclick="resetMailForm()">Anulează</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-back" id="lib-modal" onclick="if(event.target===this)closeLibrary()">
   <div class="modal lib" role="dialog" aria-label="Documente">
     <div class="modal-head">
@@ -954,7 +1002,7 @@ body[data-speaking="1"] .stop-btn { display: block; }
   </button>
 
   <div class="sidebar-section fold closed" id="fold-agents">
-    <button class="fold-head" onclick="toggleFold('agents')" aria-expanded="false"><span class="fold-label">Agenți</span><span class="fold-dots"><i data-dot="magda" style="background:var(--blue)"></i><i data-dot="teo" style="background:var(--red)"></i><i data-dot="ada" class="off" style="background:var(--purple)"></i><i class="off" style="background:var(--amber)"></i><i class="off" style="background:#0F766E"></i><i class="off" style="background:#BE185D"></i></span><span class="fold-chev">›</span></button>
+    <button class="fold-head" onclick="toggleFold('agents')" aria-expanded="false"><span class="fold-label">Agenți</span><span class="fold-dots"><i data-dot="magda" style="background:var(--blue)"></i><i data-dot="teo" style="background:var(--red)"></i><i data-dot="ada" class="off" style="background:var(--purple)"></i><i data-dot="emma" class="off" style="background:var(--amber)"></i><i class="off" style="background:#0F766E"></i><i class="off" style="background:#BE185D"></i></span><span class="fold-chev">›</span></button>
     <div class="fold-body">
     <div class="agent-row" data-agent="magda">
       <div class="agent-dot" style="background:var(--blue)"></div>
@@ -980,7 +1028,7 @@ body[data-speaking="1"] .stop-btn { display: block; }
       </div>
       <span class="agent-pill pill-soon">Se verifică…</span>
     </div>
-    <div class="agent-row" style="opacity:0.45">
+    <div class="agent-row" data-agent="emma" data-phase="Faza 5" style="opacity:0.45">
       <div class="agent-dot" style="background:var(--amber)"></div>
       <div class="agent-info">
         <div class="agent-name">Emma</div>
@@ -1013,6 +1061,10 @@ body[data-speaking="1"] .stop-btn { display: block; }
     <button class="nav-btn" onclick="openRules()">
       <svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
       Reguli pentru sarcini
+    </button>
+    <button class="nav-btn" onclick="openMail()">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>
+      Conturi de e-mail
     </button>
     <button class="nav-btn" onclick="briefing()">
       <svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
@@ -2245,10 +2297,12 @@ function renderHome() {
     '<div class="panels">' +
       '<div class="panel" data-go="Ce am de făcut astăzi?"><div class="panel-title" style="color:var(--red)"><i style="background:var(--red)"></i>Sarcini</div><div class="panel-agent">Teo · Task Execution Organizer</div><div class="panel-body" id="pn-tasks"><span class="panel-muted">Se încarcă…</span></div></div>' +
       '<div class="panel" data-go="Ce am în calendar azi și mâine?"><div class="panel-title" style="color:var(--accent)"><i style="background:var(--accent)"></i>Calendar</div><div class="panel-agent">Teo · Task Execution Organizer</div><div class="panel-body" id="pn-cal"><span class="panel-muted">Se încarcă…</span></div></div>' +
-      '<div class="panel" style="opacity:.6"><div class="panel-title" style="color:var(--amber)"><i style="background:var(--amber)"></i>E-mail</div><div class="panel-agent">Emma · Email Monitoring &amp; Management Agent</div><div class="panel-body"><span class="panel-muted">Planificat. Va sorta emailurile și va pregăti răspunsuri.</span></div></div>' +
+      '<div class="panel" data-mail="1"><div class="panel-title" style="color:var(--amber)"><i style="background:var(--amber)"></i>E-mail</div><div class="panel-agent">Emma · Email Monitoring &amp; Management Agent</div><div class="panel-body" id="pn-mail"><span class="panel-muted">Se încarcă…</span></div></div>' +
       '<div class="panel" id="pn-ada-box" data-lib="1"><div class="panel-title" style="color:var(--purple)"><i style="background:var(--purple)"></i>Documente</div><div class="panel-agent">Ada · Automated Document Agent</div><div class="panel-body"><span class="panel-muted">Biblioteca din Drive: șabloane, exemple și documente create. Atinge ca să o deschizi. Pentru un document nou, scrie ce vrei și atașează fișierele sursă cu 📎.</span></div></div>' +
     '</div>' +
     '';
+  var mailBox = el.querySelector('.panel[data-mail]');
+  if (mailBox) mailBox.onclick = function() { openMail(); };
   var adaBox = el.querySelector('.panel[data-lib]');
   if (adaBox) adaBox.onclick = function() { openLibrary(); };
   el.querySelectorAll('.panel[data-go]').forEach(function(p) {
@@ -2263,10 +2317,10 @@ function setAgentState(name, state) {
   var row = document.querySelector('.agent-row[data-agent="' + name + '"]');
   if (row) {
     var pill = row.querySelector('.agent-pill');
-    var txt = state === 'on' ? 'Activ' : state === 'setup' ? 'Fără foldere' : state === 'off' ? 'Oprit' : 'Se verifică…';
+    var txt = state === 'on' ? 'Activ' : state === 'setup' ? 'Fără foldere' : state === 'idle' ? 'Fără conturi' : state === 'off' ? 'Oprit' : state === 'planned' ? (row.dataset.phase || 'Planificat') : 'Se verifică…';
     pill.textContent = txt;
     pill.className = 'agent-pill ' + (state === 'on' ? 'pill-live' : (state === 'off' || state === 'setup') ? 'pill-off' : 'pill-soon');
-    row.style.opacity = '';
+    row.style.opacity = state === 'planned' ? '0.45' : '';
   }
   var dot = document.querySelector('.fold-dots i[data-dot="' + name + '"]');
   if (dot) dot.className = state === 'on' ? '' : 'off';
@@ -2274,18 +2328,156 @@ function setAgentState(name, state) {
 async function checkAgents(force) {
   if (!force && Date.now() - agentCheckAt < 60000) return;
   agentCheckAt = Date.now();
-  ['magda', 'teo', 'ada'].forEach(function(n) { setAgentState(n, 'checking'); });
+  ['magda', 'teo', 'ada', 'emma'].forEach(function(n) { setAgentState(n, 'checking'); });
   try {
     var res = await api('/agents', {});
     var d = await res.json();
     if (d.error) throw new Error(d.error);
-    setAgentState('magda', d.magda); setAgentState('teo', d.teo); setAgentState('ada', d.ada);
+    setAgentState('magda', d.magda); setAgentState('teo', d.teo); setAgentState('ada', d.ada); setAgentState('emma', d.emma || 'planned');
   } catch(e) {
-    setAgentState('magda', 'off'); setAgentState('teo', 'off'); setAgentState('ada', 'off');
+    setAgentState('magda', 'off'); setAgentState('teo', 'off'); setAgentState('ada', 'off'); setAgentState('emma', 'planned');
   }
 }
 
+// ── E-mail accounts and inbox panel (Phase 5) ────────────────────────────────
+var mailAccs = [];
+
+function mailFrom(f) {
+  var m = String(f || '').match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>/);
+  return (m && m[1].trim()) || (m && m[2]) || String(f || '').trim();
+}
+
+async function loadMailPanel() {
+  var el = document.getElementById('pn-mail');
+  if (!el) return;
+  try {
+    var res = await api('/emma/inbox', { unread: true, max: 5, days: 3 });
+    var d = await res.json();
+    if (!document.getElementById('pn-mail')) return;
+    if (d.error) { el.innerHTML = '<span class="panel-muted">Emma nu e conectată încă.</span>'; return; }
+    if (!d.accounts.length) { el.innerHTML = '<span class="panel-muted">Niciun cont activ. Atinge ca să adaugi unul.</span>'; return; }
+    var bad = d.accounts.filter(function(a) { return !a.ok; });
+    var html = '';
+    if (!d.messages.length) html += '<span class="panel-muted">Nimic necitit în ultimele 3 zile.</span>';
+    d.messages.slice(0, 4).forEach(function(m) {
+      html += '<div class="mail-row"><b>' + esc(mailFrom(m.from)) + '</b><span>' + esc(m.subject || '(fără subiect)') + '</span><small>' + esc(m.account_label) + '</small></div>';
+    });
+    if (bad.length) html += '<span class="panel-muted">Probleme: ' + esc(bad.map(function(a) { return a.label; }).join(', ')) + '</span>';
+    el.innerHTML = html;
+  } catch(e) {
+    if (document.getElementById('pn-mail')) el.innerHTML = '<span class="panel-muted">Indisponibil acum.</span>';
+  }
+}
+
+async function openMail() {
+  toggleSidebar(false);
+  document.getElementById('mail-modal').classList.add('open');
+  document.getElementById('mail-list').innerHTML = '<div class="rules-empty">Se încarcă…</div>';
+  document.getElementById('mail-banner').innerHTML = '';
+  resetMailForm();
+  try {
+    var res = await api('/emma/accounts', {});
+    var d = await res.json();
+    if (d.error) throw new Error(d.error);
+    mailAccs = d.accounts;
+    renderMailAccs();
+    refreshMailStatus();
+  } catch(e) {
+    document.getElementById('mail-list').innerHTML = '<div class="rules-empty">Nu am putut citi conturile: ' + esc(e.message) + '</div>';
+  }
+}
+function closeMail() { document.getElementById('mail-modal').classList.remove('open'); }
+
+async function refreshMailStatus() {
+  try {
+    var res = await api('/emma/status', {});
+    var d = await res.json();
+    if (d.accounts) { mailAccs = d.accounts; renderMailAccs(); }
+    var b = document.getElementById('mail-banner');
+    if (d.connected === false) b.innerHTML = '<div class="mail-help">Emma nu e conectată la Magda. În Cloudflare, la Worker-ul <b>magda</b>, adaugă o legătură de serviciu (service binding) numită <code>EMMA</code> către Worker-ul <b>emma</b> și secretul <code>EMMA_SHARED_SECRET</code> (aceeași valoare ca pe emma).</div>';
+    else if (d.client === false) b.innerHTML = '<div class="mail-help">Pe Worker-ul <b>emma</b> lipsesc <code>GOOGLE_CLIENT_ID</code> și <code>GOOGLE_CLIENT_SECRET</code>.</div>';
+    else b.innerHTML = '';
+  } catch(e) {}
+}
+
+function renderMailAccs() {
+  var box = document.getElementById('mail-list');
+  box.innerHTML = '';
+  if (!mailAccs.length) {
+    box.innerHTML = '<div class="rules-empty">Niciun cont încă. Adaugă primul mai jos.</div>';
+    return;
+  }
+  mailAccs.forEach(function(a) {
+    var row = document.createElement('div');
+    row.className = 'mail-acc' + (a.enabled ? '' : ' off');
+    var state = !a.enabled ? ['oprit', ''] : a.ok === undefined ? ['…', ''] : a.ok ? ['conectat', 'ok'] : !a.secret ? ['lipsește secretul', 'bad'] : ['eroare', 'bad'];
+    var detail = !a.enabled ? 'Setările sunt păstrate; Emma nu citește acest cont.'
+      : a.ok ? (esc(a.address || '') + (a.unread != null ? ' · ' + a.unread + ' necitite' : ''))
+      : a.ok === undefined ? ''
+      : !a.secret ? 'Adaugă pe Worker-ul emma secretul <code>' + esc(a.secret_name) + '</code> (token de citire Gmail).'
+      : esc(a.error || 'Google nu a acceptat tokenul.');
+    row.innerHTML = '<div class="mail-main"><div class="mail-name">' + esc(a.label) + ' <span class="mail-state ' + state[1] + '">' + state[0] + '</span></div>' +
+      '<div class="mail-addr">' + detail + '</div>' + (a.note ? '<div class="mail-note">' + esc(a.note) + '</div>' : '') +
+      '<div class="mail-note">Gmail · secret: ' + esc(a.secret_name) + '</div></div>' +
+      '<div class="rule-actions"><button type="button" title="Editează" aria-label="Editează">✎</button></div>' +
+      '<label class="sw" title="Pornit / oprit"><input type="checkbox" aria-label="Cont activ"' + (a.enabled ? ' checked' : '') + '><span></span></label>';
+    row.querySelector('.rule-actions button').onclick = function() { editMailAcc(a); };
+    row.querySelector('.sw input').onchange = function() { toggleMailAcc(a, this); };
+    box.appendChild(row);
+  });
+}
+
+async function toggleMailAcc(a, input) {
+  input.disabled = true;
+  try {
+    var res = await api('/emma/account-toggle', { id: a.id, enabled: input.checked });
+    var d = await res.json();
+    if (d.error) throw new Error(d.error);
+    mailAccs = d.accounts; renderMailAccs(); refreshMailStatus(); loadMailPanel();
+  } catch(e) {
+    input.checked = !input.checked; input.disabled = false;
+    document.getElementById('mf-msg').textContent = 'Nu am putut schimba: ' + e.message;
+  }
+}
+
+var mailEditId = null;
+function resetMailForm() {
+  mailEditId = null;
+  document.getElementById('mail-form-title').textContent = 'Cont nou';
+  ['mf-label', 'mf-ref', 'mf-note'].forEach(function(i) { document.getElementById(i).value = ''; });
+  document.getElementById('mf-ref-wrap').style.display = '';
+  document.getElementById('mf-msg').textContent = '';
+}
+function editMailAcc(a) {
+  mailEditId = a.id;
+  document.getElementById('mail-form-title').textContent = 'Editează contul';
+  document.getElementById('mf-label').value = a.label;
+  document.getElementById('mf-note').value = a.note || '';
+  document.getElementById('mf-ref-wrap').style.display = 'none';
+  document.getElementById('mf-msg').textContent = '';
+  document.getElementById('mf-label').focus();
+}
+async function saveMailAcc() {
+  var msg = document.getElementById('mf-msg');
+  msg.style.color = ''; msg.textContent = '';
+  var payload = { label: document.getElementById('mf-label').value, note: document.getElementById('mf-note').value };
+  if (mailEditId) payload.id = mailEditId; else payload.ref = document.getElementById('mf-ref').value;
+  try {
+    var res = await api('/emma/account-save', payload);
+    var d = await res.json();
+    if (d.error) throw new Error(d.error);
+    var isNew = !mailEditId;
+    var newRef = (payload.ref || '').toUpperCase();
+    mailAccs = d.accounts; renderMailAccs(); resetMailForm(); refreshMailStatus(); loadMailPanel();
+    if (isNew) {
+      msg.style.color = 'var(--green)';
+      msg.innerHTML = 'Salvat. Acum adaugă pe Worker-ul emma secretul <code>GMAIL_TOKEN_' + esc(newRef) + '</code>; contul devine „conectat” după asta.';
+    }
+  } catch(e) { msg.textContent = e.message; }
+}
+
 async function loadHome() {
+  loadMailPanel();
   var tasksEl = document.getElementById('pn-tasks'), calEl = document.getElementById('pn-cal');
   if (!tasksEl || !calEl) return;
   var data;
