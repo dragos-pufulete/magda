@@ -159,6 +159,35 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; height: 1
 .lib-setup { background: var(--bg); border: 1px dashed var(--border2); border-radius: 10px; padding: 14px; font-size: 13px; line-height: 1.5; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 @media (max-width: 860px) { .lib-filters { grid-template-columns: 1fr 1fr; } .lib-wide { grid-column: 1 / -1; } .lib-btns button, .lib-btns a { width: 40px; height: 40px; } }
 
+/* Sources for new documents (4.5) */
+.attach-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border2); background: transparent; color: var(--text2); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-right: 6px; }
+.attach-btn:hover { background: var(--surface); border-color: var(--accent); }
+.attach-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (pointer: coarse) { .attach-btn { width: 48px; height: 48px; } }
+.src-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 4px 8px; justify-content: center; }
+.src-chips:empty { display: none; }
+.src-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; font-size: 12.5px; background: var(--surface); border: 1px solid var(--border2); border-radius: 999px; padding: 4px 6px 4px 10px; color: var(--text); }
+.src-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.src-chip button { background: none; border: 0; color: var(--text2); cursor: pointer; font-size: 13px; width: 22px; height: 22px; border-radius: 50%; }
+.src-chip button:hover { background: var(--bg); color: var(--red); }
+.lbl-ada { background: rgba(124,58,237,.12); color: #a78bfa; border-color: rgba(124,58,237,.35); }
+.doc-card .doc-sub { padding: 10px 14px 0; font-size: 12.5px; color: var(--text2); line-height: 1.5; }
+.doc-facts { padding: 8px 14px; display: flex; flex-direction: column; gap: 4px; }
+.doc-fact { display: flex; gap: 10px; font-size: 13px; align-items: baseline; }
+.doc-fact b { flex: 0 0 34%; font-weight: 500; color: var(--text2); }
+.doc-fact span { flex: 1; min-width: 0; word-break: break-word; }
+.doc-fact small { color: var(--text3); font-size: 11px; }
+.doc-miss { padding: 4px 14px 10px; display: flex; flex-direction: column; gap: 8px; }
+.doc-miss label { display: block; font-size: 12.5px; color: var(--text2); margin-bottom: 3px; }
+.doc-miss input { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--border2); border-radius: 8px; padding: 8px 10px; }
+.doc-warn { margin: 6px 14px; font-size: 12.5px; color: var(--amber, #d97706); }
+.doc-prev { margin: 6px 14px 10px; }
+.doc-prev summary { cursor: pointer; font-size: 12.5px; color: var(--text2); }
+.doc-prev iframe { width: 100%; height: 280px; border: 1px solid var(--border); border-radius: 8px; background: #fff; margin-top: 8px; }
+.doc-done { padding: 10px 14px; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
+.doc-done .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.doc-done a { text-decoration: none; }
+
 .agent-row {
   display: flex;
   align-items: center;
@@ -1032,11 +1061,16 @@ body[data-speaking="1"] .stop-btn { display: block; }
   </div>
 
   <div class="input-area">
+    <div class="src-chips" id="src-chips"></div>
     <div class="input-wrap">
       <textarea class="msg-ta" id="msg-input" rows="1"
         placeholder="Scrie un mesaj…"
         onkeydown="handleKey(event)"
         oninput="autoResize(this)"></textarea>
+      <button class="attach-btn" id="attach-btn" type="button" onclick="document.getElementById('attach-file').click()" aria-label="Atașează fișiere" title="Atașează fișiere ca sursă pentru un document nou">
+        <svg viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l9-9a3.3 3.3 0 0 1 4.7 4.7l-9 9a1.7 1.7 0 0 1-2.4-2.4l8.3-8.3"/></svg>
+      </button>
+      <input type="file" id="attach-file" multiple style="display:none" onchange="addAttachments(this.files)" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.txt,.md,.csv,.json,.png,.jpg,.jpeg,.webp,.gif">
       <button class="mic-btn" id="mic-btn" onclick="toggleMic()" aria-label="Pornește sau oprește microfonul" title="Click pentru a începe sau opri dictarea">
         <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0014 0"/><line x1="12" y1="21" x2="12" y2="17"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
       </button>
@@ -1239,7 +1273,7 @@ function now() {
   return new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
 }
 
-function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, calEvents, calCreate, calChange, clarify, projectOp) {
+function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, calEvents, calCreate, calChange, clarify, projectOp, docCard) {
   hideWelcome();
   if (!restoring) transcript.push({ role: role === 'user' ? 'user' : 'assistant', text: text, agent: agentLabel || null });
   var isUser = role === 'user';
@@ -1267,7 +1301,7 @@ function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, cal
   if (agentLabel) {
     var lbl = document.createElement('div');
     lbl.className = 'agent-label lbl-' + agentLabel.toLowerCase();
-    lbl.textContent = agentLabel === 'TEO' ? '→ Teo' : 'Magda';
+    lbl.textContent = agentLabel === 'TEO' ? '→ Teo' : (agentLabel === 'ADA' ? '→ Ada' : 'Magda');
     wrap.appendChild(lbl);
   }
 
@@ -1305,6 +1339,9 @@ function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, cal
   }
   if (clarify && !restoring) {
     wrap.appendChild(makeClarCard(clarify));
+  }
+  if (docCard && !restoring) {
+    wrap.appendChild(docCard.plan ? makeDocCard(docCard.plan) : makeDocChoices(docCard.choices));
   }
 
   msgs.appendChild(wrap);
@@ -1819,6 +1856,8 @@ async function dispatch(route, text) {
         addMessage('assistant', listReply, 'TEO', null, listData.tasks);
       }
       msgHistory.push({ role: 'assistant', content: listReply });
+    } else if (route.agent === 'ADA' && route.action === 'document') {
+      await docFlow(text, null);
     } else if (route.action === 'personality') {
       // 2-personality. MAGDA: change how she talks (saved in memory)
       var psRes = await api('/personality', { op: 'chat', message: text });
@@ -2115,11 +2154,17 @@ async function sendMessage() {
   if (msgCount === 0) addToHistory(text);
   msgCount++;
 
-  addMessage('user', text);
+  var srcNames = attachments.map(function(a) { return a.name; }).concat(driveSources.map(function(d) { return d.name; }));
+  addMessage('user', text + (srcNames.length ? '\n📎 ' + srcNames.join(', ') : ''));
   msgHistory.push({ role: 'user', content: text });
   showTyping();
 
   try {
+    // Files attached or picked as sources: this is a request for a new document.
+    if (srcNames.length) {
+      await docFlow(text, null);
+      return;
+    }
     // 1. Route
     var routeRes = await api('/route', { message: text, history: msgHistory.slice(-8) });
     var route = await routeRes.json();
@@ -2779,6 +2824,9 @@ function libRender() {
     var dl = document.createElement('button'); dl.title = 'Descarcă'; dl.setAttribute('aria-label', 'Descarcă'); dl.textContent = '⬇';
     dl.onclick = function() { libDownloadOne(f, dl); };
     btns.appendChild(dl);
+    var src = document.createElement('button'); src.title = 'Folosește ca sursă pentru un document nou'; src.setAttribute('aria-label', 'Folosește ca sursă'); src.textContent = '＋';
+    src.onclick = function() { addDriveSource(f); };
+    btns.appendChild(src);
     if (f.link) {
       var a = document.createElement('a'); a.href = f.link; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Deschide în Drive'; a.setAttribute('aria-label', 'Deschide în Drive'); a.textContent = '↗';
       btns.appendChild(a);
@@ -2924,6 +2972,207 @@ async function libZip() {
     libWorking = false; libCancel = false;
     btn.textContent = '⬇ Descarcă tot ce se vede (zip)';
   }
+}
+
+// ── New documents from your files and templates (Phase 4.2 and 4.5) ───────────
+var attachments = [], driveSources = [], docCtx = null;
+var ATTACH_MAX_FILES = 6, ATTACH_MAX_BYTES = 12 * 1024 * 1024;
+
+function guessMime(f) {
+  if (f.type) return f.type;
+  var n = f.name.toLowerCase();
+  var map = { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', pdf: 'application/pdf', csv: 'text/csv', txt: 'text/plain', md: 'text/markdown', json: 'application/json' };
+  var ext = n.split('.').pop();
+  return map[ext] || 'application/octet-stream';
+}
+
+function renderSrcChips() {
+  var box = document.getElementById('src-chips');
+  if (!box) return;
+  box.innerHTML = '';
+  function chip(name, remove) {
+    var c = document.createElement('div'); c.className = 'src-chip';
+    var sp = document.createElement('span'); sp.textContent = '📎 ' + name; sp.title = name;
+    var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Scoate sursa'); x.onclick = remove;
+    c.appendChild(sp); c.appendChild(x); box.appendChild(c);
+  }
+  attachments.forEach(function(a, i) { chip(a.name, function() { attachments.splice(i, 1); renderSrcChips(); }); });
+  driveSources.forEach(function(d, i) { chip(d.name + ' (Drive)', function() { driveSources.splice(i, 1); renderSrcChips(); }); });
+}
+
+async function addAttachments(fileList) {
+  var files = Array.prototype.slice.call(fileList || []);
+  document.getElementById('attach-file').value = '';
+  for (var i = 0; i < files.length; i++) {
+    var f = files[i];
+    var total = attachments.reduce(function(a, x) { return a + x.size; }, 0) + f.size;
+    if (attachments.length + driveSources.length >= ATTACH_MAX_FILES) { addNote('Cel mult ' + ATTACH_MAX_FILES + ' fișiere sursă într-o cerere.'); break; }
+    if (total > ATTACH_MAX_BYTES) { addNote('„' + f.name + '” nu încape: sursele pot avea cel mult 12 MB în total.'); continue; }
+    var b64 = await new Promise(function(resolve, reject) {
+      var r = new FileReader();
+      r.onload = function() { resolve(String(r.result).split(',')[1] || ''); };
+      r.onerror = function() { reject(new Error('nu pot citi fișierul')); };
+      r.readAsDataURL(f);
+    }).catch(function() { return null; });
+    if (b64 === null) { addNote('Nu am putut citi „' + f.name + '”.'); continue; }
+    attachments.push({ name: f.name, mime: guessMime(f), data: b64, size: f.size });
+  }
+  renderSrcChips();
+  if (attachments.length) { var inp = document.getElementById('msg-input'); inp.placeholder = 'Ce document să fac din ele?'; inp.focus(); }
+}
+
+function addDriveSource(f) {
+  if (driveSources.some(function(d) { return d.id === f.id; })) return;
+  if (attachments.length + driveSources.length >= ATTACH_MAX_FILES) { libSay('Cel mult ' + ATTACH_MAX_FILES + ' fișiere sursă.', true); return; }
+  driveSources.push({ id: f.id, name: f.name });
+  renderSrcChips();
+  libSay('„' + f.name + '” e sursă. Închide fereastra și scrie ce document vrei.');
+}
+
+async function docFlow(text, over) {
+  var ctx;
+  if (over && docCtx) ctx = docCtx;
+  else {
+    ctx = { text: text, attachments: attachments.slice(), drive_ids: driveSources.map(function(d) { return d.id; }) };
+    docCtx = ctx;
+    attachments = []; driveSources = []; renderSrcChips();
+    document.getElementById('msg-input').placeholder = 'Scrie un mesaj…';
+  }
+  var body = { message: ctx.text, attachments: ctx.attachments, drive_ids: ctx.drive_ids };
+  if (over) for (var k in over) body[k] = over[k];
+  var reply;
+  try {
+    var res = await api('/ada/doc-plan', body);
+    var d = await res.json();
+    hideTyping();
+    if (d.error) {
+      reply = 'Ada nu a putut pregăti documentul: ' + d.error;
+      addMessage('assistant', reply, 'ADA');
+    } else if (d.question) {
+      reply = d.question;
+      addMessage('assistant', reply, 'ADA', null, null, null, null, null, null, null, null, { choices: d });
+    } else {
+      reply = 'Ada a pregătit „' + d.plan.title + '”. Verifică și aprobă ca să-l creeze în Drive.';
+      addMessage('assistant', reply, 'ADA', null, null, null, null, null, null, null, null, { plan: d.plan });
+    }
+  } catch(e) {
+    hideTyping();
+    reply = 'Nu am putut contacta Ada. Verifică dacă Worker-ul ada e publicat.';
+    addMessage('assistant', reply, 'ADA');
+  }
+  msgHistory.push({ role: 'assistant', content: reply });
+}
+
+function makeDocChoices(d) {
+  var card = document.createElement('div');
+  card.className = 'plan-card doc-card';
+  var foot = document.createElement('div');
+  foot.className = 'plan-footer';
+  d.options.forEach(function(o) {
+    var b = document.createElement('button');
+    b.className = 'plan-btn approve'; b.type = 'button'; b.textContent = o.label;
+    b.onclick = function() {
+      foot.querySelectorAll('button').forEach(function(x) { x.disabled = true; });
+      showTyping();
+      docFlow(null, { template_id: o.template_id, doc_type: d.doc_type });
+    };
+    foot.appendChild(b);
+  });
+  card.appendChild(foot);
+  return card;
+}
+
+function makeDocCard(plan) {
+  var card = document.createElement('div');
+  card.className = 'plan-card doc-card';
+  var header = document.createElement('div');
+  header.className = 'plan-header';
+  header.textContent = '📄 ' + plan.title + ' · ' + plan.doc_type;
+  card.appendChild(header);
+
+  var how = plan.mode === 'template' ? 'Folosește șablonul „' + plan.template.name + '”.'
+          : plan.mode === 'example' ? 'Fără șablon: urmează exemplul „' + plan.examples.join('”, „') + '”.'
+          : 'Nu am găsit șablon sau exemplu, deci Ada a scris un document nou.';
+  var sub = document.createElement('div');
+  sub.className = 'doc-sub';
+  sub.textContent = how + (plan.sources.length ? ' Surse: ' + plan.sources.join(', ') + '.' : '');
+  card.appendChild(sub);
+
+  if (plan.facts.length) {
+    var facts = document.createElement('div'); facts.className = 'doc-facts';
+    plan.facts.forEach(function(f) {
+      var r = document.createElement('div'); r.className = 'doc-fact';
+      r.innerHTML = '<b>' + esc(f.label) + '</b><span>' + esc(f.value) + (f.source ? ' <small>· ' + esc(f.source) + '</small>' : '') + '</span>';
+      facts.appendChild(r);
+    });
+    card.appendChild(facts);
+  }
+  if (plan.truncated && plan.truncated.length) {
+    var tw = document.createElement('div'); tw.className = 'doc-warn';
+    tw.textContent = 'Fișiere prea lungi, citite doar în parte: ' + plan.truncated.join(', ') + '.';
+    card.appendChild(tw);
+  }
+  if (plan.notes) { var nt = document.createElement('div'); nt.className = 'doc-sub'; nt.textContent = plan.notes; card.appendChild(nt); }
+
+  var inputs = {};
+  if (plan.mode === 'template' && plan.missing.length) {
+    var miss = document.createElement('div'); miss.className = 'doc-miss';
+    plan.missing.forEach(function(m) {
+      var w = document.createElement('div');
+      var lb = document.createElement('label'); lb.textContent = m.question || m.field;
+      var inp = document.createElement('input'); inp.type = 'text'; inp.autocomplete = 'off';
+      inputs[m.field] = inp;
+      w.appendChild(lb); w.appendChild(inp); miss.appendChild(w);
+    });
+    card.appendChild(miss);
+  } else if (plan.missing.length) {
+    var tw2 = document.createElement('div'); tw2.className = 'doc-warn';
+    tw2.textContent = 'De completat după ce se creează: ' + plan.missing.map(function(m) { return m.field; }).join(', ') + '.';
+    card.appendChild(tw2);
+  }
+  if (plan.html) {
+    var det = document.createElement('details'); det.className = 'doc-prev';
+    var sm = document.createElement('summary'); sm.textContent = 'Vezi textul documentului';
+    var fr = document.createElement('iframe'); fr.setAttribute('sandbox', ''); fr.srcdoc = '<meta charset="utf-8"><body style="font-family:Arial,sans-serif;font-size:14px;color:#111;padding:12px">' + plan.html.replace(/<script[\s\S]*?<\/script>/gi, '') + '</body>';
+    det.appendChild(sm); det.appendChild(fr); card.appendChild(det);
+  }
+
+  var foot = document.createElement('div');
+  foot.className = 'plan-footer';
+  var ok = document.createElement('button'); ok.className = 'plan-btn approve'; ok.type = 'button'; ok.textContent = 'Creează în Drive';
+  var no = document.createElement('button'); no.className = 'plan-btn discard'; no.type = 'button'; no.textContent = 'Renunță';
+  foot.appendChild(ok); foot.appendChild(no); card.appendChild(foot);
+
+  no.onclick = function() { foot.innerHTML = '<div class="exec-result">Renunțat. Nu s-a creat nimic.</div>'; };
+  ok.onclick = async function() {
+    ok.disabled = true; no.disabled = true; ok.textContent = 'Se creează…';
+    var answers = {};
+    Object.keys(inputs).forEach(function(k) { if (inputs[k].value.trim()) answers[k] = inputs[k].value.trim(); });
+    try {
+      var res = await api('/ada/doc-exec', { plan: plan, answers: answers });
+      var d = await res.json();
+      if (d.error) throw new Error(d.error);
+      foot.remove();
+      var done = document.createElement('div'); done.className = 'doc-done';
+      done.innerHTML = '<div>✓ Creat: <b>' + esc(d.name) + '</b> în Generate / ' + esc(d.type) + '</div>' +
+        (d.unfilled && d.unfilled.length ? '<div class="doc-warn" style="margin:0">Au rămas necompletate: ' + esc(d.unfilled.join(', ')) + '. Le poți completa în Drive.</div>' : '');
+      var row = document.createElement('div'); row.className = 'row';
+      if (d.link) { var a = document.createElement('a'); a.className = 'btn-small'; a.href = d.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Deschide în Drive'; row.appendChild(a); }
+      var dl = document.createElement('button'); dl.className = 'btn-small'; dl.type = 'button'; dl.textContent = '⬇ Descarcă Word';
+      dl.onclick = async function() {
+        dl.disabled = true;
+        try { var buf = await libFetchFile({ id: d.id }); libSave(new Blob([buf]), d.name + '.docx'); } catch(e) { dl.textContent = 'Eroare: ' + e.message; }
+        dl.disabled = false;
+      };
+      row.appendChild(dl); done.appendChild(row); card.appendChild(done);
+    } catch(e) {
+      ok.disabled = false; no.disabled = false; ok.textContent = 'Reîncearcă';
+      var er = foot.querySelector('.exec-err-msg') || document.createElement('div');
+      er.className = 'exec-err-msg'; er.style.cssText = 'font-size:12px;color:var(--red);margin-top:6px;width:100%';
+      er.textContent = 'Nu s-a putut crea: ' + e.message; foot.appendChild(er);
+    }
+  };
+  return card;
 }
 
 // ── Task rules editor (Phase 3.3) ─────────────────────────────────────────────
