@@ -116,6 +116,23 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; height: 1
   margin-bottom: 4px;
 }
 
+/* Collapsible sidebar sections (3.9) */
+.sidebar { overflow-y: auto; scrollbar-width: thin; }
+.fold-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 4px; background: none; border: 0; color: var(--text3); cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; text-align: left; }
+.fold-head:hover { color: var(--text2); }
+.fold-label { flex: 0 0 auto; }
+.fold-chev { margin-left: auto; font-size: 16px; line-height: 1; transition: transform .2s ease; transform: rotate(90deg); }
+.fold.closed .fold-chev { transform: rotate(0deg); }
+.fold-body { padding-bottom: 4px; }
+.fold.closed .fold-body { display: none; }
+.fold-dots { display: none; gap: 5px; margin-left: 6px; align-items: center; }
+.fold-dots i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.fold-dots i.off { opacity: .35; }
+#fold-agents.closed .fold-dots { display: inline-flex; }
+.fold.closed + .history-section { display: none; }
+.history-section { min-height: 110px; }
+@media (pointer: coarse) { .fold-head { min-height: 44px; } }
+
 .agent-row {
   display: flex;
   align-items: center;
@@ -840,8 +857,9 @@ body[data-speaking="1"] .stop-btn { display: block; }
     Conversație nouă
   </button>
 
-  <div class="sidebar-section">
-    <div class="section-label">Agenți</div>
+  <div class="sidebar-section fold closed" id="fold-agents">
+    <button class="fold-head" onclick="toggleFold('agents')" aria-expanded="false"><span class="fold-label">Agenți</span><span class="fold-dots"><i style="background:var(--blue)"></i><i style="background:var(--red)"></i><i class="off" style="background:var(--purple)"></i><i class="off" style="background:var(--amber)"></i><i class="off" style="background:#0F766E"></i><i class="off" style="background:#BE185D"></i></span><span class="fold-chev">›</span></button>
+    <div class="fold-body">
     <div class="agent-row">
       <div class="agent-dot" style="background:var(--blue)"></div>
       <div class="agent-info">
@@ -890,18 +908,16 @@ body[data-speaking="1"] .stop-btn { display: block; }
       </div>
       <span class="agent-pill pill-soon">Faza 7</span>
     </div>
+    </div>
   </div>
 
-  <div class="sidebar-section" style="margin-top:8px">
-    <div class="section-label">Setări</div>
+  <div class="sidebar-section fold closed" id="fold-settings" style="margin-top:4px">
+    <button class="fold-head" onclick="toggleFold('settings')" aria-expanded="false"><span class="fold-label">Setări</span><span class="fold-chev">›</span></button>
+    <div class="fold-body">
     <button class="nav-btn" onclick="openRules()">
       <svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
       Reguli pentru sarcini
     </button>
-  </div>
-
-  <div class="sidebar-section" style="margin-top:8px">
-    <div class="section-label">Voce</div>
     <button class="nav-btn" onclick="briefing()">
       <svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
       Briefing vorbit
@@ -913,10 +929,11 @@ body[data-speaking="1"] .stop-btn { display: block; }
         <option value="0">Oprit</option><option value="5">5 s</option><option value="8">8 s</option><option value="15">15 s</option>
       </select>
     </label>
+    </div>
   </div>
 
-  <div class="sidebar-section" style="margin-top:8px">
-    <div class="section-label">Istoric</div>
+  <div class="sidebar-section fold" id="fold-history" style="margin-top:4px">
+    <button class="fold-head" onclick="toggleFold('history')" aria-expanded="true"><span class="fold-label">Istoric</span><span class="fold-chev">›</span></button>
   </div>
   <div class="history-section" id="history-list">
     <div class="history-empty" id="history-empty">Conversațiile tale vor apărea aici</div>
@@ -2516,6 +2533,29 @@ async function briefing() {
   speak(text, true);
 }
 function closeDrawerIfOpen() { toggleSidebar(false); }
+
+// ── Collapsible left menu (3.9): open or closed is remembered on each device ──
+var FOLD_DEFAULT = { agents: false, settings: false, history: true };
+function foldState() {
+  var st = {}; for (var k in FOLD_DEFAULT) st[k] = FOLD_DEFAULT[k];
+  try { var saved = JSON.parse(localStorage.getItem('magda_folds') || '{}'); for (var k2 in saved) if (k2 in st) st[k2] = !!saved[k2]; } catch(e) {}
+  return st;
+}
+function applyFolds() {
+  var st = foldState();
+  Object.keys(st).forEach(function(k) {
+    var el = document.getElementById('fold-' + k);
+    if (!el) return;
+    el.classList.toggle('closed', !st[k]);
+    var h = el.querySelector('.fold-head'); if (h) h.setAttribute('aria-expanded', st[k] ? 'true' : 'false');
+  });
+}
+function toggleFold(name) {
+  var st = foldState(); st[name] = !st[name];
+  try { localStorage.setItem('magda_folds', JSON.stringify(st)); } catch(e) {}
+  applyFolds();
+}
+applyFolds();
 
 // ── Task rules editor (Phase 3.3) ─────────────────────────────────────────────
 
