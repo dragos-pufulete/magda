@@ -214,6 +214,7 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; height: 1
 }
 
 .pill-live { background: var(--green-lt); color: var(--green); border-color: var(--green-brd); }
+.pill-off { background: var(--red-light); color: var(--red); border-color: var(--red-brd); }
 .pill-soon { background: var(--bg); color: var(--text3); border-color: var(--border); }
 
 /* Session history */
@@ -953,31 +954,31 @@ body[data-speaking="1"] .stop-btn { display: block; }
   </button>
 
   <div class="sidebar-section fold closed" id="fold-agents">
-    <button class="fold-head" onclick="toggleFold('agents')" aria-expanded="false"><span class="fold-label">Agenți</span><span class="fold-dots"><i style="background:var(--blue)"></i><i style="background:var(--red)"></i><i class="off" style="background:var(--purple)"></i><i class="off" style="background:var(--amber)"></i><i class="off" style="background:#0F766E"></i><i class="off" style="background:#BE185D"></i></span><span class="fold-chev">›</span></button>
+    <button class="fold-head" onclick="toggleFold('agents')" aria-expanded="false"><span class="fold-label">Agenți</span><span class="fold-dots"><i data-dot="magda" style="background:var(--blue)"></i><i data-dot="teo" style="background:var(--red)"></i><i data-dot="ada" class="off" style="background:var(--purple)"></i><i class="off" style="background:var(--amber)"></i><i class="off" style="background:#0F766E"></i><i class="off" style="background:#BE185D"></i></span><span class="fold-chev">›</span></button>
     <div class="fold-body">
-    <div class="agent-row">
+    <div class="agent-row" data-agent="magda">
       <div class="agent-dot" style="background:var(--blue)"></div>
       <div class="agent-info">
         <div class="agent-name">Magda</div>
         <div class="agent-desc">Multi-Agent Guidance &amp; Decision Assistant</div>
       </div>
-      <span class="agent-pill pill-live">Activ</span>
+      <span class="agent-pill pill-soon">Se verifică…</span>
     </div>
-    <div class="agent-row">
+    <div class="agent-row" data-agent="teo">
       <div class="agent-dot" style="background:var(--red)"></div>
       <div class="agent-info">
         <div class="agent-name">Teo</div>
         <div class="agent-desc">Task Execution Organizer</div>
       </div>
-      <span class="agent-pill pill-live">Activ</span>
+      <span class="agent-pill pill-soon">Se verifică…</span>
     </div>
-    <div class="agent-row" style="opacity:0.45">
+    <div class="agent-row" data-agent="ada">
       <div class="agent-dot" style="background:var(--purple)"></div>
       <div class="agent-info">
         <div class="agent-name">Ada</div>
         <div class="agent-desc">Automated Document Agent</div>
       </div>
-      <span class="agent-pill pill-soon">Faza 4</span>
+      <span class="agent-pill pill-soon">Se verifică…</span>
     </div>
     <div class="agent-row" style="opacity:0.45">
       <div class="agent-dot" style="background:var(--amber)"></div>
@@ -2245,13 +2246,43 @@ function renderHome() {
       '<div class="panel" data-go="Ce am de făcut astăzi?"><div class="panel-title" style="color:var(--red)"><i style="background:var(--red)"></i>Sarcini</div><div class="panel-agent">Teo · Task Execution Organizer</div><div class="panel-body" id="pn-tasks"><span class="panel-muted">Se încarcă…</span></div></div>' +
       '<div class="panel" data-go="Ce am în calendar azi și mâine?"><div class="panel-title" style="color:var(--accent)"><i style="background:var(--accent)"></i>Calendar</div><div class="panel-agent">Teo · Task Execution Organizer</div><div class="panel-body" id="pn-cal"><span class="panel-muted">Se încarcă…</span></div></div>' +
       '<div class="panel" style="opacity:.6"><div class="panel-title" style="color:var(--amber)"><i style="background:var(--amber)"></i>E-mail</div><div class="panel-agent">Emma · Email Monitoring &amp; Management Agent</div><div class="panel-body"><span class="panel-muted">Planificat. Va sorta emailurile și va pregăti răspunsuri.</span></div></div>' +
-      '<div class="panel" style="opacity:.6"><div class="panel-title" style="color:var(--purple)"><i style="background:var(--purple)"></i>Documente</div><div class="panel-agent">Ada · Automated Document Agent</div><div class="panel-body"><span class="panel-muted">Planificat. Va crea documente din exemple și șabloane.</span></div></div>' +
+      '<div class="panel" id="pn-ada-box" data-lib="1"><div class="panel-title" style="color:var(--purple)"><i style="background:var(--purple)"></i>Documente</div><div class="panel-agent">Ada · Automated Document Agent</div><div class="panel-body"><span class="panel-muted">Biblioteca din Drive: șabloane, exemple și documente create. Atinge ca să o deschizi. Pentru un document nou, scrie ce vrei și atașează fișierele sursă cu 📎.</span></div></div>' +
     '</div>' +
     '';
+  var adaBox = el.querySelector('.panel[data-lib]');
+  if (adaBox) adaBox.onclick = function() { openLibrary(); };
   el.querySelectorAll('.panel[data-go]').forEach(function(p) {
     p.onclick = function() { askMagda(p.getAttribute('data-go')); };
   });
   loadHome();
+}
+
+// ── Which agents answer right now ────────────────────────────────────────────
+var agentCheckAt = 0;
+function setAgentState(name, state) {
+  var row = document.querySelector('.agent-row[data-agent="' + name + '"]');
+  if (row) {
+    var pill = row.querySelector('.agent-pill');
+    var txt = state === 'on' ? 'Activ' : state === 'setup' ? 'Fără foldere' : state === 'off' ? 'Oprit' : 'Se verifică…';
+    pill.textContent = txt;
+    pill.className = 'agent-pill ' + (state === 'on' ? 'pill-live' : (state === 'off' || state === 'setup') ? 'pill-off' : 'pill-soon');
+    row.style.opacity = '';
+  }
+  var dot = document.querySelector('.fold-dots i[data-dot="' + name + '"]');
+  if (dot) dot.className = state === 'on' ? '' : 'off';
+}
+async function checkAgents(force) {
+  if (!force && Date.now() - agentCheckAt < 60000) return;
+  agentCheckAt = Date.now();
+  ['magda', 'teo', 'ada'].forEach(function(n) { setAgentState(n, 'checking'); });
+  try {
+    var res = await api('/agents', {});
+    var d = await res.json();
+    if (d.error) throw new Error(d.error);
+    setAgentState('magda', d.magda); setAgentState('teo', d.teo); setAgentState('ada', d.ada);
+  } catch(e) {
+    setAgentState('magda', 'off'); setAgentState('teo', 'off'); setAgentState('ada', 'off');
+  }
 }
 
 async function loadHome() {
@@ -2665,6 +2696,7 @@ function toggleFold(name) {
   var st = foldState(); st[name] = !st[name];
   try { localStorage.setItem('magda_folds', JSON.stringify(st)); } catch(e) {}
   applyFolds();
+  if (name === 'agents' && !st[name]) checkAgents(false);
 }
 applyFolds();
 
@@ -3313,6 +3345,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 
 updateThemeBtn();
 renderHome();
+checkAgents(true);
 
 
 // ── Voice input & output ──────────────────────────────────────────────────────
