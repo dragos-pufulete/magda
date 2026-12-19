@@ -751,10 +751,10 @@ html, body { overscroll-behavior: none; }
 .home-orb { width: 190px; margin-top: 4px; }
 .home h2 { font-size: 24px; font-weight: 600; letter-spacing: -.3px; }
 .home-sub { font-size: 14px; text-align: center; color: var(--text2); line-height: 1.6; max-width: 520px; min-height: 22px; }
-.panels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; width: 100%; text-align: left; }
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; width: 100%; text-align: left; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; min-height: 124px; display: flex; flex-direction: column; gap: 6px; }
-.panel[data-go] { cursor: pointer; transition: border-color .15s, transform .15s; }
-.panel[data-go]:hover { border-color: var(--accent); transform: translateY(-1px); }
+.panel[data-go], .panel[data-mail], .panel[data-lib] { cursor: pointer; transition: border-color .15s, transform .15s; }
+.panel[data-go]:hover, .panel[data-mail]:hover, .panel[data-lib]:hover { border-color: var(--accent); transform: translateY(-1px); }
 .panel-title { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
 .panel-title i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 .panel-agent { font-size: 11px; color: var(--text3); margin-top: -3px; line-height: 1.35; }
