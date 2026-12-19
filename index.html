@@ -170,6 +170,8 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; height: 1
 .src-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .src-chip button { background: none; border: 0; color: var(--text2); cursor: pointer; font-size: 13px; width: 22px; height: 22px; border-radius: 50%; }
 .src-chip button:hover { background: var(--bg); color: var(--red); }
+.lbl-emma { background: rgba(217,119,6,.12); color: #f59e0b; border-color: rgba(217,119,6,.35); }
+.mail-chat { margin-top: 8px; padding: 6px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
 .lbl-ada { background: rgba(124,58,237,.12); color: #a78bfa; border-color: rgba(124,58,237,.35); }
 .doc-card .doc-sub { padding: 10px 14px 0; font-size: 12.5px; color: var(--text2); line-height: 1.5; }
 .doc-facts { padding: 8px 14px; display: flex; flex-direction: column; gap: 4px; }
@@ -1326,7 +1328,7 @@ function now() {
   return new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
 }
 
-function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, calEvents, calCreate, calChange, clarify, projectOp, docCard) {
+function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, calEvents, calCreate, calChange, clarify, projectOp, docCard, extraEl) {
   hideWelcome();
   if (!restoring) transcript.push({ role: role === 'user' ? 'user' : 'assistant', text: text, agent: agentLabel || null });
   var isUser = role === 'user';
@@ -1354,7 +1356,7 @@ function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, cal
   if (agentLabel) {
     var lbl = document.createElement('div');
     lbl.className = 'agent-label lbl-' + agentLabel.toLowerCase();
-    lbl.textContent = agentLabel === 'TEO' ? '→ Teo' : (agentLabel === 'ADA' ? '→ Ada' : 'Magda');
+    lbl.textContent = agentLabel === 'TEO' ? '→ Teo' : (agentLabel === 'ADA' ? '→ Ada' : agentLabel === 'EMMA' ? '→ Emma' : 'Magda');
     wrap.appendChild(lbl);
   }
 
@@ -1393,6 +1395,7 @@ function addMessage(role, text, agentLabel, planTasks, listTasks, manageOps, cal
   if (clarify && !restoring) {
     wrap.appendChild(makeClarCard(clarify));
   }
+  if (extraEl && !restoring) wrap.appendChild(extraEl);
   if (docCard && !restoring) {
     wrap.appendChild(docCard.plan ? makeDocCard(docCard.plan) : makeDocChoices(docCard.choices));
   }
@@ -1909,6 +1912,24 @@ async function dispatch(route, text) {
         addMessage('assistant', listReply, 'TEO', null, listData.tasks);
       }
       msgHistory.push({ role: 'assistant', content: listReply });
+    } else if (route.agent === 'EMMA' && route.action === 'email') {
+      var mres = await api('/emma-ask', { message: text, history: msgHistory.slice(-6) });
+      var md = await mres.json();
+      hideTyping();
+      if (md.error) { addMessage('assistant', 'Emma nu a putut citi mailul: ' + md.error, 'EMMA'); msgHistory.push({ role: 'assistant', content: 'Emma nu a putut citi mailul.' }); }
+      else {
+        var box = null;
+        if (md.messages && md.messages.length) {
+          box = document.createElement('div'); box.className = 'mail-chat';
+          md.messages.forEach(function(m) {
+            var r = document.createElement('div'); r.className = 'mail-row';
+            r.innerHTML = '<b>' + (m.unread ? '● ' : '') + esc(mailFrom(m.from)) + '</b><span>' + esc(m.subject || '(fără subiect)') + '</span><small>' + esc(m.account_label) + '</small>';
+            box.appendChild(r);
+          });
+        }
+        addMessage('assistant', md.reply, 'EMMA', null, null, null, null, null, null, null, null, null, box);
+        msgHistory.push({ role: 'assistant', content: md.reply });
+      }
     } else if (route.agent === 'ADA' && route.action === 'document') {
       await docFlow(text, null);
     } else if (route.action === 'personality') {
