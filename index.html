@@ -935,10 +935,16 @@ body[data-speaking="1"] .stop-btn { display: block; }
       <div class="rules-list" id="mail-list"></div>
       <div class="rule-form" id="mail-form">
         <div class="rule-form-title" id="mail-form-title">Cont nou</div>
+        <div id="mf-prov-wrap"><label for="mf-prov">Tip cont</label><select id="mf-prov" onchange="mailProvChange()"><option value="gmail">Gmail</option><option value="imap">Altă adresă (IMAP: domeniu propriu, hosting)</option></select></div>
         <div class="rule-form-row">
           <div><label for="mf-label">Nume afișat</label><input id="mf-label" type="text" placeholder="Personal, Serviciu…" autocomplete="off" maxlength="40"></div>
           <div id="mf-ref-wrap"><label for="mf-ref">Nume pentru secret (litere mari, fără spații)</label><input id="mf-ref" type="text" placeholder="PERSONAL" autocomplete="off" maxlength="12" style="text-transform:uppercase"></div>
         </div>
+        <div class="rule-form-row" id="mf-imap" style="display:none">
+          <div><label for="mf-host">Server IMAP</label><input id="mf-host" type="text" placeholder="mail.domeniultau.ro" autocomplete="off" maxlength="253"></div>
+          <div><label for="mf-user">Nume de autentificare</label><input id="mf-user" type="text" placeholder="adresa@domeniultau.ro" autocomplete="off" maxlength="120"></div>
+        </div>
+        <div class="mail-help" id="mf-imap-help" style="display:none">Portul este 993 (TLS). Parola căsuței NU se scrie aici: după ce salvezi, o adaugi doar ca secret pe Worker-ul emma. Emma deschide căsuța în mod doar-citire și nu marchează mesajele ca citite.</div>
         <div><label for="mf-note">Notă (opțional)</label><input id="mf-note" type="text" placeholder="de ex. adresa de lucru" autocomplete="off" maxlength="200"></div>
         <div class="rule-form-msg" id="mf-msg"></div>
         <div class="rule-form-actions"><button class="btn-small primary" onclick="saveMailAcc()">Salvează</button><button class="btn-small" onclick="resetMailForm()">Anulează</button></div>
@@ -2435,11 +2441,11 @@ function renderMailAccs() {
     var detail = !a.enabled ? 'Setările sunt păstrate; Emma nu citește acest cont.'
       : a.ok ? (esc(a.address || '') + (a.unread != null ? ' · ' + a.unread + ' necitite' : ''))
       : a.ok === undefined ? ''
-      : !a.secret ? 'Adaugă pe Worker-ul emma secretul <code>' + esc(a.secret_name) + '</code> (token de citire Gmail).'
+      : !a.secret ? 'Adaugă pe Worker-ul emma secretul <code>' + esc(a.secret_name) + '</code> ' + (a.provider === 'imap' ? '(parola căsuței).' : '(token de citire Gmail).')
       : esc(a.error || 'Google nu a acceptat tokenul.');
     row.innerHTML = '<div class="mail-main"><div class="mail-name">' + esc(a.label) + ' <span class="mail-state ' + state[1] + '">' + state[0] + '</span></div>' +
       '<div class="mail-addr">' + detail + '</div>' + (a.note ? '<div class="mail-note">' + esc(a.note) + '</div>' : '') +
-      '<div class="mail-note">Gmail · secret: ' + esc(a.secret_name) + '</div></div>' +
+      '<div class="mail-note">' + (a.provider === 'imap' ? 'IMAP · ' + esc(a.host || '') : 'Gmail') + ' · secret: ' + esc(a.secret_name) + '</div></div>' +
       '<div class="rule-actions"><button type="button" title="Editează" aria-label="Editează">✎</button></div>' +
       '<label class="sw" title="Pornit / oprit"><input type="checkbox" aria-label="Cont activ"' + (a.enabled ? ' checked' : '') + '><span></span></label>';
     row.querySelector('.rule-actions button').onclick = function() { editMailAcc(a); };
@@ -2462,11 +2468,19 @@ async function toggleMailAcc(a, input) {
 }
 
 var mailEditId = null;
+function mailProvChange() {
+  var imap = document.getElementById('mf-prov').value === 'imap';
+  document.getElementById('mf-imap').style.display = imap ? '' : 'none';
+  document.getElementById('mf-imap-help').style.display = imap ? '' : 'none';
+}
 function resetMailForm() {
   mailEditId = null;
   document.getElementById('mail-form-title').textContent = 'Cont nou';
-  ['mf-label', 'mf-ref', 'mf-note'].forEach(function(i) { document.getElementById(i).value = ''; });
+  ['mf-label', 'mf-ref', 'mf-note', 'mf-host', 'mf-user'].forEach(function(i) { document.getElementById(i).value = ''; });
+  document.getElementById('mf-prov').value = 'gmail';
+  document.getElementById('mf-prov-wrap').style.display = '';
   document.getElementById('mf-ref-wrap').style.display = '';
+  mailProvChange();
   document.getElementById('mf-msg').textContent = '';
 }
 function editMailAcc(a) {
@@ -2474,15 +2488,22 @@ function editMailAcc(a) {
   document.getElementById('mail-form-title').textContent = 'Editează contul';
   document.getElementById('mf-label').value = a.label;
   document.getElementById('mf-note').value = a.note || '';
+  document.getElementById('mf-prov-wrap').style.display = 'none';
   document.getElementById('mf-ref-wrap').style.display = 'none';
+  document.getElementById('mf-prov').value = a.provider || 'gmail';
+  document.getElementById('mf-host').value = a.host || '';
+  document.getElementById('mf-user').value = a.user || '';
+  mailProvChange();
   document.getElementById('mf-msg').textContent = '';
   document.getElementById('mf-label').focus();
 }
 async function saveMailAcc() {
   var msg = document.getElementById('mf-msg');
   msg.style.color = ''; msg.textContent = '';
+  var prov = document.getElementById('mf-prov').value;
   var payload = { label: document.getElementById('mf-label').value, note: document.getElementById('mf-note').value };
-  if (mailEditId) payload.id = mailEditId; else payload.ref = document.getElementById('mf-ref').value;
+  if (prov === 'imap') { payload.host = document.getElementById('mf-host').value; payload.user = document.getElementById('mf-user').value; }
+  if (mailEditId) payload.id = mailEditId; else { payload.ref = document.getElementById('mf-ref').value; payload.provider = prov; }
   try {
     var res = await api('/emma/account-save', payload);
     var d = await res.json();
@@ -2492,7 +2513,9 @@ async function saveMailAcc() {
     mailAccs = d.accounts; renderMailAccs(); resetMailForm(); refreshMailStatus(); loadMailPanel();
     if (isNew) {
       msg.style.color = 'var(--green)';
-      msg.innerHTML = 'Salvat. Acum adaugă pe Worker-ul emma secretul <code>GMAIL_TOKEN_' + esc(newRef) + '</code>; contul devine „conectat” după asta.';
+      msg.innerHTML = prov === 'imap'
+        ? 'Salvat. Acum adaugă pe Worker-ul emma secretul <code>IMAP_PASS_' + esc(newRef) + '</code> (parola căsuței); contul devine „conectat” după asta.'
+        : 'Salvat. Acum adaugă pe Worker-ul emma secretul <code>GMAIL_TOKEN_' + esc(newRef) + '</code>; contul devine „conectat” după asta.';
     }
   } catch(e) { msg.textContent = e.message; }
 }
