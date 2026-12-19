@@ -133,6 +133,28 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; height: 1
 .history-section { min-height: 110px; }
 @media (pointer: coarse) { .fold-head { min-height: 44px; } }
 
+/* Document library (4.4) */
+.modal.lib { width: min(860px, 100%); }
+.lib-filters { display: grid; grid-template-columns: 1fr 1fr 1fr 2fr; gap: 10px; }
+.modal input[type=date] { width: 100%; font-family: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--border2); border-radius: 8px; padding: 8px 10px; }
+.lib-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lib-actions select { width: auto !important; font-size: 13px !important; padding: 8px !important; }
+.lib-status { font-size: 12.5px; color: var(--text2); min-height: 16px; }
+.lib-status.err { color: var(--red); }
+.lib-list { display: flex; flex-direction: column; gap: 6px; }
+.lib-row { display: flex; align-items: center; gap: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; }
+.lib-ico { font-size: 18px; flex-shrink: 0; }
+.lib-main { flex: 1; min-width: 0; }
+.lib-name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-meta { font-size: 12px; color: var(--text3); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-btns { display: flex; gap: 4px; flex-shrink: 0; }
+.lib-btns button, .lib-btns a { background: none; border: 1px solid var(--border); color: var(--text2); border-radius: 8px; width: 34px; height: 34px; cursor: pointer; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.lib-btns button:hover, .lib-btns a:hover { border-color: var(--accent); color: var(--text); }
+.lib-btns .del:hover { border-color: var(--red); color: var(--red); }
+.lib-empty { text-align: center; color: var(--text3); font-size: 13px; padding: 22px 8px; }
+.lib-setup { background: var(--bg); border: 1px dashed var(--border2); border-radius: 10px; padding: 14px; font-size: 13px; line-height: 1.5; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+@media (max-width: 860px) { .lib-filters { grid-template-columns: 1fr 1fr; } .lib-wide { grid-column: 1 / -1; } .lib-btns button, .lib-btns a { width: 40px; height: 40px; } }
+
 .agent-row {
   display: flex;
   align-items: center;
@@ -840,6 +862,33 @@ body[data-speaking="1"] .stop-btn { display: block; }
   </div>
 </div>
 
+
+<div class="modal-back" id="lib-modal" onclick="if(event.target===this)closeLibrary()">
+  <div class="modal lib" role="dialog" aria-label="Documente">
+    <div class="modal-head">
+      <div><h3>Documente</h3><p>Fișierele din folderul Magda din Google Drive. Ada le găsește singură, chiar dacă le pui tu acolo.</p></div>
+      <button class="modal-x" onclick="closeLibrary()" aria-label="Închide">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="lib-filters">
+        <div><label for="lib-kind">Folder</label><select id="lib-kind" onchange="libLoad()"><option value="">Toate</option><option>Șabloane</option><option>Exemple</option><option>Generate</option></select></div>
+        <div><label for="lib-type">Tip</label><select id="lib-type" onchange="libLoad()"><option value="">Toate</option><option>Oferte</option><option>Contracte</option><option>Scrisori</option><option>Rapoarte</option><option>Altele</option></select></div>
+        <div><label for="lib-since">De la data</label><input id="lib-since" type="date" onchange="libLoad()"></div>
+        <div class="lib-wide"><label for="lib-q">Caută în nume</label><input id="lib-q" type="text" placeholder="de ex. Alpha" autocomplete="off" oninput="libSearchSoon()"></div>
+      </div>
+      <div class="lib-actions">
+        <button class="btn-small primary" id="lib-zip-btn" onclick="libZip()">⬇ Descarcă tot ce se vede (zip)</button>
+        <button class="btn-small" onclick="document.getElementById('lib-file').click()">⬆ Încarcă</button>
+        <select id="lib-up-kind" aria-label="Încarcă în folderul"><option>Exemple</option><option>Șabloane</option><option>Generate</option></select>
+        <select id="lib-up-type" aria-label="Tipul"><option>Altele</option><option>Oferte</option><option>Contracte</option><option>Scrisori</option><option>Rapoarte</option></select>
+        <input type="file" id="lib-file" multiple style="display:none" onchange="libUpload(this.files)">
+      </div>
+      <div class="lib-status" id="lib-status"></div>
+      <div class="lib-list" id="lib-list"></div>
+    </div>
+  </div>
+</div>
+
 <!-- Sidebar -->
 <aside class="sidebar">
   <div class="logo">
@@ -855,6 +904,11 @@ body[data-speaking="1"] .stop-btn { display: block; }
   <button class="new-chat-btn" onclick="newChat()">
     <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
     Conversație nouă
+  </button>
+
+  <button class="nav-btn lib-nav" onclick="openLibrary()">
+    <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
+    Documente
   </button>
 
   <div class="sidebar-section fold closed" id="fold-agents">
@@ -2556,6 +2610,244 @@ function toggleFold(name) {
   applyFolds();
 }
 applyFolds();
+
+// ── Document library: files in Google Drive through Ada (Phase 4.4) ───────────
+var libFiles = [], libCancel = false, libTimer = null, libWorking = false;
+
+function openLibrary() {
+  toggleSidebar(false);
+  document.getElementById('lib-modal').classList.add('open');
+  libLoad();
+}
+function closeLibrary() { libCancel = true; document.getElementById('lib-modal').classList.remove('open'); }
+function libSearchSoon() { clearTimeout(libTimer); libTimer = setTimeout(libLoad, 350); }
+
+function libSay(text, isErr) {
+  var el = document.getElementById('lib-status');
+  el.textContent = text || '';
+  el.classList.toggle('err', !!isErr);
+}
+function libSize(n) {
+  if (n == null) return '';
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return Math.round(n / 1024) + ' KB';
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+function libIcon(f) {
+  var n = f.download_name.toLowerCase();
+  if (/\.pdf$/.test(n)) return '📕';
+  if (/\.(docx?|odt|rtf)$/.test(n)) return '📄';
+  if (/\.(xlsx?|csv|ods)$/.test(n)) return '📊';
+  if (/\.(pptx?|odp)$/.test(n)) return '📽';
+  if (/\.(png|jpe?g|gif|webp)$/.test(n)) return '🖼';
+  return '📎';
+}
+
+async function libLoad() {
+  var list = document.getElementById('lib-list');
+  libSay('Se încarcă…');
+  var body = {
+    kind:  document.getElementById('lib-kind').value,
+    type:  document.getElementById('lib-type').value,
+    q:     document.getElementById('lib-q').value.trim(),
+    since: document.getElementById('lib-since').value || null,
+  };
+  var d;
+  try {
+    var res = await api('/ada/list', body);
+    d = await res.json();
+  } catch(e) { list.innerHTML = ''; libSay('Nu am putut contacta Ada.', true); return; }
+
+  if (d.code === 'no_root') {
+    libFiles = []; libSay('');
+    list.innerHTML = '<div class="lib-setup">Folderul <b>Magda</b> nu există încă în Google Drive. Ada îl creează împreună cu subfolderele: Șabloane, Exemple și Generate, fiecare cu Oferte, Contracte, Scrisori, Rapoarte și Altele.<button class="btn-small primary" onclick="libSetup(this)">Creează folderele</button></div>';
+    return;
+  }
+  if (d.error) { libFiles = []; list.innerHTML = ''; libSay(d.error, true); return; }
+  libFiles = d.files || [];
+  libRender();
+}
+
+async function libSetup(btn) {
+  btn.disabled = true; btn.textContent = 'Se creează…';
+  try {
+    var res = await api('/ada/setup', {});
+    var d = await res.json();
+    if (d.error) throw new Error(d.error);
+    libSay('Gata: ' + d.folders_created + ' foldere create în Drive.');
+    libLoad();
+  } catch(e) { btn.disabled = false; btn.textContent = 'Creează folderele'; libSay(e.message, true); }
+}
+
+function libRender() {
+  var list = document.getElementById('lib-list');
+  list.innerHTML = '';
+  var zipBtn = document.getElementById('lib-zip-btn');
+  zipBtn.disabled = !libFiles.length;
+  if (!libFiles.length) {
+    list.innerHTML = '<div class="lib-empty">Nu e niciun fișier pentru filtrele alese.</div>';
+    libSay('');
+    return;
+  }
+  var total = libFiles.reduce(function(a, f) { return a + (f.size || 0); }, 0);
+  libSay(libFiles.length + (libFiles.length === 1 ? ' fișier' : ' fișiere') + (total ? ' · ' + libSize(total) : ''));
+  libFiles.forEach(function(f) {
+    var row = document.createElement('div');
+    row.className = 'lib-row';
+    var when = new Date(f.modified).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', year: 'numeric' });
+    row.innerHTML =
+      '<div class="lib-ico">' + libIcon(f) + '</div>' +
+      '<div class="lib-main"><div class="lib-name">' + esc(f.name) + '</div>' +
+      '<div class="lib-meta">' + esc([f.kind, f.type].filter(Boolean).join(' / ') || 'Magda') + ' · ' + esc(when) + (f.size ? ' · ' + esc(libSize(f.size)) : '') + (f.converted ? ' · se descarcă ca ' + esc(f.download_name.split('.').pop()) : '') + '</div></div>' +
+      '<div class="lib-btns"></div>';
+    var btns = row.querySelector('.lib-btns');
+    var dl = document.createElement('button'); dl.title = 'Descarcă'; dl.setAttribute('aria-label', 'Descarcă'); dl.textContent = '⬇';
+    dl.onclick = function() { libDownloadOne(f, dl); };
+    btns.appendChild(dl);
+    if (f.link) {
+      var a = document.createElement('a'); a.href = f.link; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Deschide în Drive'; a.setAttribute('aria-label', 'Deschide în Drive'); a.textContent = '↗';
+      btns.appendChild(a);
+    }
+    var del = document.createElement('button'); del.className = 'del'; del.title = 'Mută în coșul Drive'; del.setAttribute('aria-label', 'Mută în coș'); del.textContent = '🗑';
+    del.onclick = function() { libTrash(f); };
+    btns.appendChild(del);
+    list.appendChild(row);
+  });
+}
+
+function libSave(blob, name) {
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function() { URL.revokeObjectURL(url); }, 4000);
+}
+
+async function libFetchFile(f) {
+  var res = await api('/ada/download', { id: f.id });
+  if (!res.ok) {
+    var msg = 'Eroare ' + res.status;
+    try { var j = await res.json(); if (j.error) msg = j.error; } catch(e) {}
+    throw new Error(msg);
+  }
+  return res.arrayBuffer();
+}
+
+async function libDownloadOne(f, btn) {
+  btn.disabled = true;
+  try {
+    var buf = await libFetchFile(f);
+    libSave(new Blob([buf]), f.download_name);
+  } catch(e) { libSay('Nu am putut descărca „' + f.name + '”: ' + e.message, true); }
+  btn.disabled = false;
+}
+
+async function libTrash(f) {
+  if (!confirm('Muți „' + f.name + '” în coșul din Google Drive?\nÎl poți recupera din Drive timp de 30 de zile.')) return;
+  try {
+    var res = await api('/ada/trash', { id: f.id });
+    var d = await res.json();
+    if (d.error) throw new Error(d.error);
+    libSay('„' + f.name + '” a fost mutat în coș.');
+    libLoad();
+  } catch(e) { libSay('Nu am putut șterge: ' + e.message, true); }
+}
+
+async function libUpload(fileList) {
+  var files = Array.prototype.slice.call(fileList || []);
+  document.getElementById('lib-file').value = '';
+  if (!files.length) return;
+  var kind = document.getElementById('lib-up-kind').value, type = document.getElementById('lib-up-type').value;
+  var ok = 0;
+  for (var i = 0; i < files.length; i++) {
+    var f = files[i];
+    libSay('Se încarcă ' + (i + 1) + ' din ' + files.length + ': ' + f.name);
+    try {
+      if (f.size > 20 * 1024 * 1024) throw new Error('depășește 20 MB');
+      var b64 = await new Promise(function(resolve, reject) {
+        var r = new FileReader();
+        r.onload = function() { resolve(String(r.result).split(',')[1] || ''); };
+        r.onerror = function() { reject(new Error('nu pot citi fișierul')); };
+        r.readAsDataURL(f);
+      });
+      var res = await api('/ada/upload', { name: f.name, kind: kind, type: type, mime: f.type || 'application/octet-stream', data: b64 });
+      var d = await res.json();
+      if (d.error) throw new Error(d.error);
+      ok++;
+    } catch(e) { libSay('„' + f.name + '” nu s-a încărcat: ' + e.message, true); return; }
+  }
+  libSay(ok + (ok === 1 ? ' fișier încărcat' : ' fișiere încărcate') + ' în ' + kind + ' / ' + type + '.');
+  libLoad();
+}
+
+// A small zip writer (files stored as they are, no compression), so the zip is built in the browser.
+var CRC_TABLE = null;
+function crc32(bytes) {
+  if (!CRC_TABLE) {
+    CRC_TABLE = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); CRC_TABLE[n] = c >>> 0; }
+  }
+  var crc = 0xFFFFFFFF;
+  for (var i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function makeZip(entries) {
+  var enc = new TextEncoder(), parts = [], central = [], offset = 0;
+  entries.forEach(function(e) {
+    var name = enc.encode(e.name), data = e.data, crc = crc32(data);
+    var d = e.date || new Date();
+    var dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    var dosDate = ((Math.max(d.getFullYear(), 1980) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    var lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), name, data);
+    var ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true);
+    ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), name);
+    offset += 30 + name.length + data.length;
+  });
+  var cdSize = central.reduce(function(a, p) { return a + p.length; }, 0);
+  var end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+}
+
+async function libZip() {
+  if (libWorking) { libCancel = true; return; }
+  var files = libFiles.slice();
+  if (!files.length) return;
+  var btn = document.getElementById('lib-zip-btn');
+  libWorking = true; libCancel = false;
+  btn.textContent = '✕ Anulează descărcarea';
+  var entries = [], used = {};
+  try {
+    for (var i = 0; i < files.length; i++) {
+      if (libCancel) { libSay('Descărcare anulată.'); return; }
+      var f = files[i];
+      libSay('Se descarcă ' + (i + 1) + ' din ' + files.length + ': ' + f.name);
+      var buf = await libFetchFile(f);
+      var folder = [f.kind, f.type].filter(Boolean).join('/');
+      var name = (folder ? folder + '/' : '') + f.download_name.replace(/[\\:*?"<>|]/g, '_');
+      if (used[name]) { var dot = name.lastIndexOf('.'); var base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : ''; var k = 2; while (used[base + ' (' + k + ')' + ext]) k++; name = base + ' (' + k + ')' + ext; }
+      used[name] = true;
+      entries.push({ name: name, data: new Uint8Array(buf), date: new Date(f.modified) });
+    }
+    libSay('Se pregătește zip-ul…');
+    libSave(makeZip(entries), 'Magda-documente-' + new Date().toLocaleDateString('sv-SE') + '.zip');
+    libSay(files.length + (files.length === 1 ? ' fișier descărcat' : ' fișiere descărcate') + ' în zip.');
+  } catch(e) {
+    libSay('Descărcarea s-a oprit: ' + e.message, true);
+  } finally {
+    libWorking = false; libCancel = false;
+    btn.textContent = '⬇ Descarcă tot ce se vede (zip)';
+  }
+}
 
 // ── Task rules editor (Phase 3.3) ─────────────────────────────────────────────
 
