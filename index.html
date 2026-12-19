@@ -1725,12 +1725,14 @@ async function dispatch(route, text) {
         listReply = 'Teo nu a putut citi sarcinile tale: ' + listData.error;
         addMessage('assistant', listReply, 'TEO');
       } else if (!listData.tasks.length) {
-        listReply = 'Nu am găsit nicio sarcină (' + (route.filter_label || listData.filter) + '). Lista ta este liberă.';
+        var lbl = listData.added_overdue ? 'astăzi și restante' : (route.filter_label || listData.filter);
+        listReply = 'Nu am găsit nicio sarcină (' + lbl + '). Lista ta este liberă.';
         addMessage('assistant', listReply, 'TEO');
       } else {
+        var lbl2 = listData.added_overdue ? 'astăzi și restante' : (route.filter_label || listData.filter);
         listReply = listData.tasks.length === 1
-          ? 'Ai o sarcină (' + (route.filter_label || listData.filter) + ').'
-          : 'Ai ' + listData.tasks.length + ' sarcini (' + (route.filter_label || listData.filter) + ').';
+          ? 'Ai o sarcină (' + lbl2 + ').'
+          : 'Ai ' + listData.tasks.length + ' sarcini (' + lbl2 + ').';
         addMessage('assistant', listReply, 'TEO', null, listData.tasks);
       }
       msgHistory.push({ role: 'assistant', content: listReply });
