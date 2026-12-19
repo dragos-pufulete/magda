@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Magda">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("magda_theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script>
-<title>Magda</title>
+<title>Magda AI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -939,6 +939,31 @@ var msgHistory = [];
 function getAccessKey() { try { return localStorage.getItem('magda_key') || ''; } catch(e) { return ''; } }
 function setAccessKey(k) { try { localStorage.setItem('magda_key', k); } catch(e) {} }
 
+
+// Own access-code box: window.prompt does not exist in the desktop app, so the page asks for it itself.
+var accessAsk = null;
+function askAccessCode() {
+  if (accessAsk) return accessAsk;
+  accessAsk = new Promise(function(resolve) {
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:16px';
+    var box = document.createElement('div');
+    box.style.cssText = 'background:var(--surface,#111827);color:var(--text,#f3f4f6);border:1px solid var(--border,#374151);border-radius:14px;padding:20px;width:100%;max-width:340px;font-family:inherit';
+    box.innerHTML = '<div style="font-weight:600;font-size:16px;margin-bottom:6px">Cod de acces Magda</div>' +
+      '<div style="font-size:13px;opacity:.7;margin-bottom:12px">Introdu codul o singură dată pe acest dispozitiv.</div>' +
+      '<input id="ak-in" type="password" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid var(--border,#374151);background:transparent;color:inherit;font-size:15px;margin-bottom:12px">' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end"><button id="ak-no" style="padding:8px 14px;border-radius:8px;border:1px solid var(--border,#374151);background:transparent;color:inherit;cursor:pointer">Anulează</button>' +
+      '<button id="ak-ok" style="padding:8px 14px;border-radius:8px;border:0;background:#0ea5e9;color:#fff;cursor:pointer;font-weight:600">Continuă</button></div>';
+    ov.appendChild(box); document.body.appendChild(ov);
+    var inp = box.querySelector('#ak-in'); inp.focus();
+    function done(v) { ov.remove(); accessAsk = null; resolve(v); }
+    box.querySelector('#ak-ok').onclick = function() { done(inp.value.trim()); };
+    box.querySelector('#ak-no').onclick = function() { done(''); };
+    inp.addEventListener('keydown', function(e) { if (e.key === 'Enter') done(inp.value.trim()); if (e.key === 'Escape') done(''); });
+  });
+  return accessAsk;
+}
+
 async function api(path, body) {
   var res;
   for (var attempt = 0; attempt < 2; attempt++) {
@@ -947,7 +972,7 @@ async function api(path, body) {
     if (k) headers['X-Magda-Key'] = k;
     res = await fetch(WORKER + path, { method: 'POST', headers: headers, body: JSON.stringify(body) });
     if (res.status !== 401) return res;
-    var entered = window.prompt('Introdu codul de acces Magda:');
+    var entered = await askAccessCode();
     if (!entered) return res;
     setAccessKey(entered.trim());
   }
