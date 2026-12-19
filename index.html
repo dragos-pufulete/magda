@@ -137,6 +137,10 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; height: 1
 .modal.lib { width: min(860px, 100%); }
 .lib-filters { display: grid; grid-template-columns: 1fr 1fr 1fr 2fr; gap: 10px; }
 .modal input[type=date] { width: 100%; font-family: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--border2); border-radius: 8px; padding: 8px 10px; }
+.lib-mk { background: var(--bg); border: 1px solid var(--border2); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.lib-mk-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lib-mk-hint { font-size: 12px; color: var(--text3); line-height: 1.5; }
+@media (max-width: 860px) { .lib-mk-row { grid-template-columns: 1fr; } }
 .lib-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .lib-actions select { width: auto !important; font-size: 13px !important; padding: 8px !important; }
 .lib-status { font-size: 12.5px; color: var(--text2); min-height: 16px; }
@@ -871,17 +875,25 @@ body[data-speaking="1"] .stop-btn { display: block; }
     </div>
     <div class="modal-body">
       <div class="lib-filters">
-        <div><label for="lib-kind">Folder</label><select id="lib-kind" onchange="libLoad()"><option value="">Toate</option><option>Șabloane</option><option>Exemple</option><option>Generate</option></select></div>
-        <div><label for="lib-type">Tip</label><select id="lib-type" onchange="libLoad()"><option value="">Toate</option><option>Oferte</option><option>Contracte</option><option>Scrisori</option><option>Rapoarte</option><option>Altele</option></select></div>
+        <div><label for="lib-kind">Folder</label><select id="lib-kind" onchange="libLoad()"><option value="">Toate</option></select></div>
+        <div><label for="lib-type">Tip</label><select id="lib-type" onchange="libLoad()"><option value="">Toate</option></select></div>
         <div><label for="lib-since">De la data</label><input id="lib-since" type="date" onchange="libLoad()"></div>
         <div class="lib-wide"><label for="lib-q">Caută în nume</label><input id="lib-q" type="text" placeholder="de ex. Alpha" autocomplete="off" oninput="libSearchSoon()"></div>
       </div>
       <div class="lib-actions">
         <button class="btn-small primary" id="lib-zip-btn" onclick="libZip()">⬇ Descarcă tot ce se vede (zip)</button>
         <button class="btn-small" onclick="document.getElementById('lib-file').click()">⬆ Încarcă</button>
-        <select id="lib-up-kind" aria-label="Încarcă în folderul"><option>Exemple</option><option>Șabloane</option><option>Generate</option></select>
-        <select id="lib-up-type" aria-label="Tipul"><option>Altele</option><option>Oferte</option><option>Contracte</option><option>Scrisori</option><option>Rapoarte</option></select>
+        <select id="lib-up-dest" aria-label="Încarcă în folderul"></select>
+        <button class="btn-small" onclick="libToggleMk()">＋ Folder nou</button>
         <input type="file" id="lib-file" multiple style="display:none" onchange="libUpload(this.files)">
+      </div>
+      <div class="lib-mk" id="lib-mk" style="display:none">
+        <div class="lib-mk-row">
+          <div><label for="lib-mk-parent">În folderul</label><select id="lib-mk-parent"></select></div>
+          <div><label for="lib-mk-name">Numele folderului nou</label><input id="lib-mk-name" type="text" maxlength="60" placeholder="de ex. Facturi" autocomplete="off" onkeydown="if(event.key==='Enter')libMkdir()"></div>
+        </div>
+        <div class="lib-mk-hint">Folderele noi apar și la filtre. Poți alege „Ada / Șabloane” ca să-l pui lângă Oferte, Contracte etc. Ada nu șterge și nu redenumește foldere.</div>
+        <div class="lib-actions"><button class="btn-small primary" onclick="libMkdir()">Creează</button><button class="btn-small" onclick="libToggleMk()">Anulează</button></div>
       </div>
       <div class="lib-status" id="lib-status"></div>
       <div class="lib-list" id="lib-list"></div>
@@ -2614,10 +2626,73 @@ applyFolds();
 // ── Document library: files in Google Drive through Ada (Phase 4.4) ───────────
 var libFiles = [], libCancel = false, libTimer = null, libWorking = false;
 
+var libFolders = [];
 function openLibrary() {
   toggleSidebar(false);
   document.getElementById('lib-modal').classList.add('open');
-  libLoad();
+  libLoadFolders().then(libLoad);
+}
+
+// The folder lists come from Drive, so folders you add show up in the filters and in the upload choice.
+async function libLoadFolders() {
+  try {
+    var res = await api('/ada/folders', {});
+    var d = await res.json();
+    libFolders = d.folders || [];
+  } catch(e) { libFolders = []; }
+  libFillSelects();
+}
+function libFillSelects() {
+  function setOpts(id, items, keepAll) {
+    var el = document.getElementById(id); if (!el) return;
+    var cur = el.value;
+    el.innerHTML = '';
+    if (keepAll) { var o = document.createElement('option'); o.value = ''; o.textContent = 'Toate'; el.appendChild(o); }
+    items.forEach(function(it) { var o = document.createElement('option'); o.value = it.value; o.textContent = it.label; el.appendChild(o); });
+    if (cur && Array.prototype.some.call(el.options, function(x) { return x.value === cur; })) el.value = cur;
+  }
+  var kinds = [], types = [];
+  libFolders.forEach(function(f) {
+    var segs = f.path.split(' / ');
+    if (f.depth === 2) kinds.push({ value: f.name, label: f.name });
+    if (f.depth === 3 && types.every(function(t) { return t.value !== f.name; })) types.push({ value: f.name, label: f.name });
+  });
+  setOpts('lib-kind', kinds, true);
+  setOpts('lib-type', types, true);
+  var dest = libFolders.filter(function(f) { return f.depth >= 2; }).map(function(f) { return { value: f.id, label: f.path.replace(/^Ada \/ /, '') }; });
+  setOpts('lib-up-dest', dest, false);
+  var up = document.getElementById('lib-up-dest');
+  if (up && !up.dataset.set) { var pref = dest.filter(function(d) { return d.label === 'Exemple / Altele'; })[0]; if (pref) up.value = pref.value; up.dataset.set = '1'; }
+  var parents = libFolders.filter(function(f) { return f.depth >= 1; }).map(function(f) { return { value: f.id, label: f.path }; });
+  setOpts('lib-mk-parent', parents, false);
+}
+
+function libToggleMk() {
+  var box = document.getElementById('lib-mk');
+  var show = box.style.display === 'none';
+  box.style.display = show ? 'flex' : 'none';
+  if (show) {
+    var sel = document.getElementById('lib-mk-parent');
+    var pref = libFolders.filter(function(f) { return f.path === 'Ada'; })[0];
+    if (pref && !sel.dataset.set) { sel.value = pref.id; sel.dataset.set = '1'; }
+    var inp = document.getElementById('lib-mk-name'); inp.value = ''; inp.focus();
+  }
+}
+
+async function libMkdir() {
+  var parent = document.getElementById('lib-mk-parent').value;
+  var name = document.getElementById('lib-mk-name').value.trim();
+  if (!name) { libSay('Scrie numele folderului.', true); return; }
+  try {
+    var res = await api('/ada/mkdir', { parent_id: parent, name: name });
+    var d = await res.json();
+    if (d.error) throw new Error(d.error);
+    libSay(d.created ? 'Folderul „' + d.path + '” a fost creat în Drive.' : 'Folderul „' + d.path + '” exista deja.');
+    document.getElementById('lib-mk').style.display = 'none';
+    await libLoadFolders();
+    var dest = document.getElementById('lib-up-dest');
+    if (dest && d.id) dest.value = d.id;
+  } catch(e) { libSay('Nu am putut crea folderul: ' + e.message, true); }
 }
 function closeLibrary() { libCancel = true; document.getElementById('lib-modal').classList.remove('open'); }
 function libSearchSoon() { clearTimeout(libTimer); libTimer = setTimeout(libLoad, 350); }
@@ -2757,7 +2832,9 @@ async function libUpload(fileList) {
   var files = Array.prototype.slice.call(fileList || []);
   document.getElementById('lib-file').value = '';
   if (!files.length) return;
-  var kind = document.getElementById('lib-up-kind').value, type = document.getElementById('lib-up-type').value;
+  var destSel = document.getElementById('lib-up-dest');
+  var destId = destSel.value, destLabel = destSel.options[destSel.selectedIndex] ? destSel.options[destSel.selectedIndex].textContent : '';
+  if (!destId) { libSay('Alege folderul în care încarci.', true); return; }
   var ok = 0;
   for (var i = 0; i < files.length; i++) {
     var f = files[i];
@@ -2770,13 +2847,13 @@ async function libUpload(fileList) {
         r.onerror = function() { reject(new Error('nu pot citi fișierul')); };
         r.readAsDataURL(f);
       });
-      var res = await api('/ada/upload', { name: f.name, kind: kind, type: type, mime: f.type || 'application/octet-stream', data: b64 });
+      var res = await api('/ada/upload', { name: f.name, folder_id: destId, mime: f.type || 'application/octet-stream', data: b64 });
       var d = await res.json();
       if (d.error) throw new Error(d.error);
       ok++;
     } catch(e) { libSay('„' + f.name + '” nu s-a încărcat: ' + e.message, true); return; }
   }
-  libSay(ok + (ok === 1 ? ' fișier încărcat' : ' fișiere încărcate') + ' în ' + kind + ' / ' + type + '.');
+  libSay(ok + (ok === 1 ? ' fișier încărcat' : ' fișiere încărcate') + ' în ' + destLabel + '.');
   libLoad();
 }
 
