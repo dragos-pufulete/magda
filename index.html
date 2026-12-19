@@ -2,7 +2,7 @@
 <html lang="ro">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0B1220">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -414,6 +414,8 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; height: 1
   margin-top: 6px;
 }
 
+.read-btn { border:1px solid var(--border); background:transparent; color:var(--text2); border-radius:999px; padding:4px 10px; font-size:12px; cursor:pointer; font-family:inherit; min-height:30px; }
+.read-btn:hover, .read-btn.on { background: var(--blue-dim, rgba(14,165,233,.15)); color: var(--text); }
 .plan-header {
   padding: 10px 14px;
   border-bottom: 1px solid var(--border);
@@ -709,6 +711,23 @@ html, body { overscroll-behavior: none; }
   .panel { min-height: 0; }
 }
 
+/* Stop button while Magda speaks */
+.stop-btn { display: none; margin: 0 auto 8px; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border2); background: var(--surface); color: var(--text); font-size: 13px; cursor: pointer; font-family: inherit; }
+body[data-speaking="1"] .stop-btn { display: block; }
+
+/* Touch: bigger targets on phones and tablets (about 44 px or more) */
+@media (pointer: coarse) {
+  .mic-btn, .send-btn { width: 48px; height: 48px; }
+  .mic-btn { width: 52px; height: 52px; }
+  .icon-btn, .mute-btn, .menu-btn { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .nav-btn { min-height: 46px; }
+  .plan-btn, .clar-btn, .stop-btn { min-height: 44px; }
+  .read-btn { min-height: 38px; padding: 6px 12px; font-size: 13px; }
+  .history-item { min-height: 46px; }
+  .history-del { padding: 10px; }
+  .agent-row { padding-top: 8px; padding-bottom: 8px; }
+}
+
 .wake-heard { text-align: center; font-size: 12px; color: var(--green); min-height: 0; padding: 0 0 6px; }
 /* Wake word button */
 .icon-btn.active { color: var(--green); border-color: var(--green-brd); background: var(--green-lt); }
@@ -882,6 +901,21 @@ html, body { overscroll-behavior: none; }
   </div>
 
   <div class="sidebar-section" style="margin-top:8px">
+    <div class="section-label">Voce</div>
+    <button class="nav-btn" onclick="briefing()">
+      <svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+      Briefing vorbit
+    </button>
+    <label class="nav-btn" style="cursor:default" for="follow-sel">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+      <span>Ascult după răspuns</span>
+      <select id="follow-sel" onchange="setFollow(this.value)" style="margin-left:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:3px 4px;font-size:12px">
+        <option value="0">Oprit</option><option value="5">5 s</option><option value="8">8 s</option><option value="15">15 s</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="sidebar-section" style="margin-top:8px">
     <div class="section-label">Istoric</div>
   </div>
   <div class="history-section" id="history-list">
@@ -917,7 +951,7 @@ html, body { overscroll-behavior: none; }
   <div class="input-area">
     <div class="input-wrap">
       <textarea class="msg-ta" id="msg-input" rows="1"
-        placeholder="Scrie un mesaj pentru Magda..."
+        placeholder="Scrie un mesaj…"
         onkeydown="handleKey(event)"
         oninput="autoResize(this)"></textarea>
       <button class="mic-btn" id="mic-btn" onclick="toggleMic()" aria-label="Pornește sau oprește microfonul" title="Click pentru a începe sau opri dictarea">
@@ -1247,6 +1281,8 @@ function makeEventList(events) {
   header.className = 'plan-header';
   header.textContent = events.length + (events.length === 1 ? ' eveniment' : ' evenimente') + ' în calendar';
   card.appendChild(header);
+  addReadBtn(header, function() { return eventsSpoken(events); });
+  if (readNext === 'events') { readNext = null; setTimeout(function() { speak(eventsSpoken(events), true); }, 400); }
 
   function dayKey(e) {
     return e.all_day ? e.start : new Date(e.start).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'short', timeZone: CAL_TZ });
@@ -1572,6 +1608,8 @@ function makeTaskList(tasks) {
   header.className = 'plan-header';
   header.textContent = tasks.length + (tasks.length === 1 ? ' sarcină' : ' sarcini') + ' în Todoist';
   card.appendChild(header);
+  addReadBtn(header, function() { return tasksSpoken(tasks); });
+  if (readNext === 'tasks') { readNext = null; setTimeout(function() { speak(tasksSpoken(tasks), true); }, 400); }
 
   // Grouped by project: biggest group first, Inbox last.
   var groups = {}, order = [];
@@ -1921,6 +1959,7 @@ async function answerClarification(text, opt) {
     hideTyping();
     addMessage('assistant', 'Nu am putut contacta serverul Magda. Verifică dacă Worker-ul din Cloudflare este publicat și funcționează.');
   } finally {
+    readNext = null;
     saveSession();
     busy = false;
     document.getElementById('send-btn').disabled = false;
@@ -1971,6 +2010,17 @@ async function sendMessage() {
     document.querySelectorAll('.clar-card button').forEach(function(x) { x.disabled = true; });
   }
 
+  // "citește-mi sarcinile de azi": the list is shown and also read out.
+  var rd = wakeNorm(text).match(/^(citeste mi|citeste|spune mi|zi mi)\s+(.*)$/);
+  if (rd && /(sarcin|taskur|eveniment|calendar|program)/.test(rd[2])) {
+    readNext = /(eveniment|calendar|program)/.test(rd[2]) && !/sarcin|taskur/.test(rd[2]) ? 'events' : 'tasks';
+    text = rd[2];
+  } else if (/^(briefing|rezumatul zilei|programul zilei|bun[aă] diminea[tț]a magda)$/.test(wakeNorm(text))) {
+    input.value = ''; input.style.height = 'auto';
+    briefing();
+    return;
+  }
+
   input.value = '';
   input.style.height = 'auto';
   busy = true;
@@ -2012,6 +2062,7 @@ loadSessions();
 // ── Theme, drawer, orb and home screen ────────────────────────────────────────
 
 function setOrbState(state) {
+  document.body.dataset.speaking = state === 'speaking' ? '1' : '';
   wakeOrbHook(state);
   document.querySelectorAll('.orb').forEach(function(o) { o.setAttribute('data-state', state); });
 }
@@ -2296,6 +2347,10 @@ function wakeOrbHook(state) {
   } else if (state === 'idle') {
     wakePaused = false;
     clearTimeout(wakeTimer);
+    if (followOK) {
+      followOK = false;
+      if (followSecs() > 0 && !listening && !busy) { setTimeout(openFollowUp, 350); return; }
+    }
     wakeTimer = setTimeout(startWake, 500);
   }
 }
@@ -2305,6 +2360,160 @@ updateWakeBtn();
 // Browsers only allow the microphone after a click on the page, so a saved "on" starts at the first tap.
 if (wakeOn) document.addEventListener('click', function once() { document.removeEventListener('click', once); startWake(); }, { once: true });
 
+
+
+// ── Follow-up listening window (3.2) ──────────────────────────────────────────
+// After Magda finishes speaking, and only while "Hey Magda" is on, she listens for a few
+// seconds without the wake phrase, so you can ask the next thing or answer a question.
+function followSecs() {
+  var v = 8;
+  try { var x = localStorage.getItem('magda_follow'); if (x !== null) v = parseInt(x, 10); } catch(e) {}
+  return isNaN(v) ? 8 : v;
+}
+var followTimer = null;
+function openFollowUp() {
+  if (!wakeOn || listening || busy || followSecs() <= 0) { wakeOrbHook('idle'); return; }
+  var secs = followSecs();
+  startListening();
+  wakeStatus('🎤 Te ascult încă ' + secs + ' secunde…');
+  clearTimeout(followTimer);
+  followTimer = setTimeout(function() {
+    if (listening && !document.getElementById('msg-input').value.trim()) { stopListening(); wakeStatus(''); }
+  }, secs * 1000);
+}
+function setFollow(v) {
+  try { localStorage.setItem('magda_follow', String(v)); } catch(e) {}
+}
+(function() {
+  var sel = document.getElementById('follow-sel');
+  if (sel) sel.value = String(followSecs());
+})();
+
+// ── Reading aloud: lists written for the ear (3.2) ────────────────────────────
+var HOUR_WORDS = ['douăsprezece','unu','două','trei','patru','cinci','șase','șapte','opt','nouă','zece','unsprezece','douăsprezece'];
+var SPEAK_MAX = 5;
+
+function spokenTime(h, m) {
+  var w = HOUR_WORDS[h % 12 === 0 ? 12 : h % 12];
+  if (m === 0) return 'la ' + w;
+  if (m === 30) return 'la ' + w + ' și jumătate';
+  if (m === 15) return 'la ' + w + ' și un sfert';
+  if (m === 45) return 'la ' + HOUR_WORDS[(h + 1) % 12 === 0 ? 12 : (h + 1) % 12] + ' fără un sfert';
+  return 'la ' + w + ' și ' + m;
+}
+function todayStr() { return new Date().toLocaleDateString('sv-SE', { timeZone: CAL_TZ }); }
+function dayPhrase(day) {
+  var a = new Date(todayStr() + 'T12:00:00'), b = new Date(day + 'T12:00:00');
+  var diff = Math.round((b - a) / 86400000);
+  if (diff < 0) return 'întârziat';
+  if (diff === 0) return 'azi';
+  if (diff === 1) return 'mâine';
+  if (diff === 2) return 'poimâine';
+  if (diff < 7) return 'în ' + b.toLocaleDateString('ro-RO', { weekday: 'long' });
+  return 'pe ' + b.toLocaleDateString('ro-RO', { day: 'numeric', month: 'long' });
+}
+function cleanForSpeech(x) { return String(x || '').replace(/[*_#`]/g, '').replace(/\s+/g, ' ').trim(); }
+
+function spokenTask(t) {
+  var out = cleanForSpeech(t.content);
+  if (!t.due) return out;
+  var hasTime = String(t.due).indexOf('T') !== -1;
+  var d = new Date(t.due);
+  var day = hasTime && !isNaN(d.getTime()) ? d.toLocaleDateString('sv-SE', { timeZone: CAL_TZ }) : String(t.due).slice(0, 10);
+  var ph = dayPhrase(day);
+  if (ph === 'întârziat') return out + ', întârziată';
+  if (hasTime && !isNaN(d.getTime())) {
+    var parts = new Date(d.toLocaleString('en-US', { timeZone: CAL_TZ }));
+    return out + ', ' + ph + ' ' + spokenTime(parts.getHours(), parts.getMinutes());
+  }
+  return ph === 'azi' ? out : out + ', ' + ph;
+}
+function tasksSpoken(tasks) {
+  var n = tasks.length;
+  if (!n) return 'Nu ai nicio sarcină.';
+  var late = tasks.filter(function(t) { return t.due && String(t.due).slice(0, 10) < todayStr(); }).length;
+  var head = (n === 1 ? 'Ai o sarcină' : 'Ai ' + n + ' sarcini') + (late ? ', dintre care ' + (late === 1 ? 'una întârziată' : late + ' întârziate') : '') + '.';
+  var top = tasks.slice(0, SPEAK_MAX).map(spokenTask);
+  var txt = head + ' ' + top.join('. ') + '.';
+  if (n > SPEAK_MAX) txt += ' Și încă ' + (n - SPEAK_MAX) + '.';
+  return txt;
+}
+function spokenEvent(e) {
+  var out = cleanForSpeech(e.summary);
+  var day = e.all_day ? e.start : new Date(e.start).toLocaleDateString('sv-SE', { timeZone: CAL_TZ });
+  var ph = dayPhrase(day);
+  if (e.all_day) return out + ', ' + ph + ', toată ziua';
+  var p = new Date(new Date(e.start).toLocaleString('en-US', { timeZone: CAL_TZ }));
+  return out + ', ' + ph + ' ' + spokenTime(p.getHours(), p.getMinutes());
+}
+function eventsSpoken(events) {
+  var n = events.length;
+  if (!n) return 'Nu ai niciun eveniment.';
+  var txt = (n === 1 ? 'Ai un eveniment.' : 'Ai ' + n + ' evenimente.') + ' ' + events.slice(0, SPEAK_MAX).map(spokenEvent).join('. ') + '.';
+  if (n > SPEAK_MAX) txt += ' Și încă ' + (n - SPEAK_MAX) + '.';
+  return txt;
+}
+
+// The speaker button on a card: press to read, press again to stop. Works even when the voice is muted.
+function addReadBtn(header, getText) {
+  header.style.display = 'flex';
+  header.style.alignItems = 'center';
+  header.style.justifyContent = 'space-between';
+  var lab = document.createElement('span');
+  lab.textContent = header.textContent;
+  header.textContent = '';
+  header.appendChild(lab);
+  var b = document.createElement('button');
+  b.className = 'read-btn';
+  b.type = 'button';
+  b.innerHTML = '🔊 Citește';
+  b.setAttribute('aria-label', 'Citește cu voce tare');
+  b.onclick = function(ev) {
+    ev.stopPropagation();
+    var active = document.querySelector('.orb[data-state="speaking"]');
+    if (b.classList.contains('on') || (active && b.dataset.live === '1')) { stopSpeaking(); b.classList.remove('on'); b.dataset.live = ''; b.innerHTML = '🔊 Citește'; return; }
+    document.querySelectorAll('.read-btn.on').forEach(function(x) { x.classList.remove('on'); x.dataset.live = ''; x.innerHTML = '🔊 Citește'; });
+    b.classList.add('on'); b.dataset.live = '1'; b.innerHTML = '⏹ Oprește';
+    speak(getText(), true);
+    var t = setInterval(function() {
+      var sp = document.querySelector('.orb[data-state="speaking"]');
+      if (!sp && !currentAudio) { clearInterval(t); b.classList.remove('on'); b.dataset.live = ''; b.innerHTML = '🔊 Citește'; }
+    }, 700);
+  };
+  header.appendChild(b);
+  return b;
+}
+
+(function() {
+  var area = document.querySelector('.input-area');
+  if (!area) return;
+  var b = document.createElement('button');
+  b.id = 'stop-btn'; b.className = 'stop-btn'; b.type = 'button';
+  b.textContent = '⏹ Oprește vocea';
+  b.onclick = function() { stopSpeaking(); };
+  area.insertBefore(b, area.firstChild);
+})();
+var readNext = null;   // set when you ask "citește-mi sarcinile": the next list is also read out
+
+// ── Spoken morning briefing (3.2) ─────────────────────────────────────────────
+async function briefing() {
+  closeDrawerIfOpen();
+  var data;
+  try { var r = await api('/home', {}); data = await r.json(); } catch(e) { addNote('Nu am putut citi programul acum.'); return; }
+  var parts = [homeGreeting() + '.'];
+  if (data.tasks) {
+    var t = data.tasks;
+    parts.push(t.length ? tasksSpoken(t).replace(/^Ai/, 'Azi ai') : 'Nu ai nicio sarcină pentru azi.');
+  }
+  if (data.events) {
+    var ev = data.events;
+    parts.push(ev.length ? eventsSpoken(ev) : 'Nu ai evenimente azi sau mâine.');
+  }
+  var text = parts.join(' ');
+  addMessage('assistant', text.replace(/\s+/g, ' '), null);
+  speak(text, true);
+}
+function closeDrawerIfOpen() { toggleSidebar(false); }
 
 // ── Task rules editor (Phase 3.3) ─────────────────────────────────────────────
 
@@ -2558,16 +2767,19 @@ function browserSpeak(text) {
     utt.pitch  = 1.0;
     utt.volume = 1.0;
     utt.onstart = function() { setOrbState('speaking'); };
-    utt.onend = utt.onerror = function() { setOrbState('idle'); };
+    utt.onerror = function() { setOrbState('idle'); };
+    utt.onend = function() { if (Date.now() - lastStop > 400) followOK = true; setOrbState('idle'); };
     window.speechSynthesis.speak(utt);
   });
 }
 
 // ── MAGDA voice: Google Chirp 3: HD through the Worker, browser voice as fallback ──
 var currentAudio = null;
+var followOK = false, lastStop = 0;
 var cloudFails   = 0;
 
 function stopSpeaking() {
+  followOK = false; lastStop = Date.now();
   setOrbState('idle');
   if (currentAudio) { try { currentAudio.pause(); } catch(e) {} currentAudio = null; }
   if (window.speechSynthesis) window.speechSynthesis.cancel();
@@ -2592,8 +2804,8 @@ function toggleMute() {
 }
 updateMuteBtn();
 
-async function speak(text) {
-  if (!text || muted) return;
+async function speak(text, force) {
+  if (!text || (muted && !force)) return;
   stopSpeaking();
 
   if (cloudFails < 2) {
@@ -2604,8 +2816,21 @@ async function speak(text) {
         cloudFails = 0;
         var audio = new Audio('data:audio/mp3;base64,' + data.audio);
         currentAudio = audio;
-        audio.onended = function() { if (currentAudio === audio) setOrbState('idle'); };
-        await audio.play();
+        audio.onended = function() { if (currentAudio === audio) { followOK = true; setOrbState('idle'); } };
+        try {
+          await audio.play();
+        } catch(pe) {
+          // Phones may block sound until you tap: keep the audio and play it on the next tap.
+          if (pe && pe.name === 'NotAllowedError') {
+            addNote('Telefonul a blocat sunetul. Atinge ecranul o dată și Magda vorbește.');
+            document.addEventListener('pointerdown', function once() {
+              document.removeEventListener('pointerdown', once);
+              if (currentAudio === audio) { audio.play().then(function() { setOrbState('speaking'); }).catch(function() {}); }
+            }, { once: true });
+            return;
+          }
+          throw pe;
+        }
         setOrbState('speaking');
         return;
       }
