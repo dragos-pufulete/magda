@@ -1927,20 +1927,24 @@ async function dispatch(route, text) {
       if (md.error) { addMessage('assistant', 'Emma nu a putut citi mailul: ' + md.error, 'EMMA'); msgHistory.push({ role: 'assistant', content: 'Emma nu a putut citi mailul.' }); }
       else {
         var box = null;
-        if (md.messages && md.messages.length) {
+        var pas = md.per_account || [];
+        if (pas.length || (md.messages && md.messages.length)) {
           box = document.createElement('div'); box.className = 'mail-chat';
-          var lastAcc = null;
-          md.messages.forEach(function(m) {
-            if (m.account_label !== lastAcc) {
-              lastAcc = m.account_label;
-              var pa = (md.per_account || []).filter(function(x) { return x.cont === m.account_label; })[0];
+          var groups = pas.length ? pas : [{ cont: null }];
+          groups.forEach(function(pa) {
+            var mine = (md.messages || []).filter(function(m) { return pa.cont === null || m.account_label === pa.cont; });
+            if (pa.cont !== null) {
               var hd = document.createElement('div'); hd.className = 'mail-group';
-              hd.textContent = m.account_label + (pa ? ' · ' + pa.total + (pa.total === 1 ? ' mesaj' : ' mesaje') : '');
+              hd.textContent = pa.cont + (pa.eroare ? ' · nu pot citi' : ' · ' + pa.total + (pa.total === 1 ? ' mesaj' : ' mesaje'));
               box.appendChild(hd);
+              if (pa.eroare) { var er = document.createElement('div'); er.className = 'mail-row'; er.innerHTML = '<span style="color:var(--red)">' + esc(pa.eroare) + '</span>'; box.appendChild(er); }
+              else if (!mine.length) { var nm = document.createElement('div'); nm.className = 'mail-row'; nm.innerHTML = '<span>Nimic în perioada asta.</span>'; box.appendChild(nm); }
             }
-            var r = document.createElement('div'); r.className = 'mail-row';
-            r.innerHTML = '<b>' + (m.unread ? '● ' : '') + esc(mailFrom(m.from)) + '</b><span>' + esc(m.subject || '(fără subiect)') + '</span>';
-            box.appendChild(r);
+            mine.forEach(function(m) {
+              var r = document.createElement('div'); r.className = 'mail-row';
+              r.innerHTML = '<b>' + (m.unread ? '● ' : '') + esc(mailFrom(m.from)) + '</b><span>' + esc(m.subject || '(fără subiect)') + '</span>';
+              box.appendChild(r);
+            });
           });
         }
         addMessage('assistant', md.reply, 'EMMA', null, null, null, null, null, null, null, null, null, box);
@@ -2393,21 +2397,21 @@ async function loadMailPanel() {
     if (!document.getElementById('pn-mail')) return;
     if (d.error) { el.innerHTML = '<span class="panel-muted">Emma nu e conectată încă.</span>'; return; }
     if (!d.accounts.length) { el.innerHTML = '<span class="panel-muted">Niciun cont activ. Atinge ca să adaugi unul.</span>'; return; }
-    var bad = d.accounts.filter(function(a) { return !a.ok; });
     var html = '';
-    if (!d.messages.length) html += '<span class="panel-muted">Nimic necitit în ultimele 3 zile.</span>';
     var perAcc = {};
     d.messages.forEach(function(m) {
       perAcc[m.account_label] = perAcc[m.account_label] || [];
       if (perAcc[m.account_label].length < 2) perAcc[m.account_label].push(m);
     });
-    Object.keys(perAcc).forEach(function(lbl) {
-      html += '<div class="mail-group">' + esc(lbl) + '</div>';
-      perAcc[lbl].forEach(function(m) {
+    d.accounts.forEach(function(a) {
+      html += '<div class="mail-group">' + esc(a.label) + (a.ok ? '' : ' · nu pot citi') + '</div>';
+      if (!a.ok) { html += '<div class="mail-row"><span style="color:var(--red)">Verifică în Setări, Conturi de e-mail.</span></div>'; return; }
+      var list = perAcc[a.label] || [];
+      if (!list.length) html += '<div class="mail-row"><span>Nimic necitit.</span></div>';
+      list.forEach(function(m) {
         html += '<div class="mail-row"><b>' + esc(mailFrom(m.from)) + '</b><span>' + esc(m.subject || '(fără subiect)') + '</span></div>';
       });
     });
-    if (bad.length) html += '<span class="panel-muted">Probleme: ' + esc(bad.map(function(a) { return a.label; }).join(', ')) + '</span>';
     el.innerHTML = html;
   } catch(e) {
     if (document.getElementById('pn-mail')) el.innerHTML = '<span class="panel-muted">Indisponibil acum.</span>';
