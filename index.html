@@ -211,6 +211,8 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; height: 1
 .sw input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mail-row { display: flex; flex-direction: column; gap: 1px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
 .mail-row:last-child { border-bottom: 0; }
+.mail-group { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--amber); padding: 8px 0 2px; }
+.mail-group:first-child { padding-top: 2px; }
 .mail-row b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mail-row span { color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mail-row small { color: var(--text3); font-size: 11px; }
@@ -1927,9 +1929,17 @@ async function dispatch(route, text) {
         var box = null;
         if (md.messages && md.messages.length) {
           box = document.createElement('div'); box.className = 'mail-chat';
+          var lastAcc = null;
           md.messages.forEach(function(m) {
+            if (m.account_label !== lastAcc) {
+              lastAcc = m.account_label;
+              var pa = (md.per_account || []).filter(function(x) { return x.cont === m.account_label; })[0];
+              var hd = document.createElement('div'); hd.className = 'mail-group';
+              hd.textContent = m.account_label + (pa ? ' · ' + pa.total + (pa.total === 1 ? ' mesaj' : ' mesaje') : '');
+              box.appendChild(hd);
+            }
             var r = document.createElement('div'); r.className = 'mail-row';
-            r.innerHTML = '<b>' + (m.unread ? '● ' : '') + esc(mailFrom(m.from)) + '</b><span>' + esc(m.subject || '(fără subiect)') + '</span><small>' + esc(m.account_label) + '</small>';
+            r.innerHTML = '<b>' + (m.unread ? '● ' : '') + esc(mailFrom(m.from)) + '</b><span>' + esc(m.subject || '(fără subiect)') + '</span>';
             box.appendChild(r);
           });
         }
@@ -2378,7 +2388,7 @@ async function loadMailPanel() {
   var el = document.getElementById('pn-mail');
   if (!el) return;
   try {
-    var res = await api('/emma/inbox', { unread: true, max: 5, days: 3 });
+    var res = await api('/emma/inbox', { unread: true, max: 6, days: 3 });
     var d = await res.json();
     if (!document.getElementById('pn-mail')) return;
     if (d.error) { el.innerHTML = '<span class="panel-muted">Emma nu e conectată încă.</span>'; return; }
@@ -2386,8 +2396,16 @@ async function loadMailPanel() {
     var bad = d.accounts.filter(function(a) { return !a.ok; });
     var html = '';
     if (!d.messages.length) html += '<span class="panel-muted">Nimic necitit în ultimele 3 zile.</span>';
-    d.messages.slice(0, 4).forEach(function(m) {
-      html += '<div class="mail-row"><b>' + esc(mailFrom(m.from)) + '</b><span>' + esc(m.subject || '(fără subiect)') + '</span><small>' + esc(m.account_label) + '</small></div>';
+    var perAcc = {};
+    d.messages.forEach(function(m) {
+      perAcc[m.account_label] = perAcc[m.account_label] || [];
+      if (perAcc[m.account_label].length < 2) perAcc[m.account_label].push(m);
+    });
+    Object.keys(perAcc).forEach(function(lbl) {
+      html += '<div class="mail-group">' + esc(lbl) + '</div>';
+      perAcc[lbl].forEach(function(m) {
+        html += '<div class="mail-row"><b>' + esc(mailFrom(m.from)) + '</b><span>' + esc(m.subject || '(fără subiect)') + '</span></div>';
+      });
     });
     if (bad.length) html += '<span class="panel-muted">Probleme: ' + esc(bad.map(function(a) { return a.label; }).join(', ')) + '</span>';
     el.innerHTML = html;
