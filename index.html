@@ -953,6 +953,36 @@ body[data-speaking="1"] .stop-btn { display: block; }
 </div>
 
 
+<div class="modal-back" id="book-modal" onclick="if(event.target===this)closeBook()">
+  <div class="modal" role="dialog" aria-label="Agendă">
+    <div class="modal-head">
+      <div><h3>Agendă</h3><p>Persoanele tale: adrese, cum te adresezi lor și contul de pe care le scrii de obicei. Emma le folosește când scrii un mail. Nu pune parole sau date financiare în note.</p></div>
+      <button class="modal-x" onclick="closeBook()" aria-label="Închide">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="bk-q" type="text" placeholder="Caută după nume sau adresă" autocomplete="off" oninput="renderBook()" style="width:100%;box-sizing:border-box;margin-bottom:10px">
+      <div class="rules-list" id="bk-list"></div>
+      <div class="rule-form" id="bk-form">
+        <div class="rule-form-title" id="bk-form-title">Persoană nouă</div>
+        <div class="rule-form-row">
+          <div><label for="bk-name">Nume</label><input id="bk-name" type="text" maxlength="80" autocomplete="off" placeholder="Maria Ionescu"></div>
+          <div><label for="bk-emails">Adrese de mail (separate prin virgulă)</label><input id="bk-emails" type="text" autocomplete="off" placeholder="maria@firma.ro"></div>
+        </div>
+        <div class="rule-form-row">
+          <div><label for="bk-org">Firma</label><input id="bk-org" type="text" maxlength="80" autocomplete="off"></div>
+          <div><label for="bk-role">Rol</label><input id="bk-role" type="text" maxlength="80" autocomplete="off" placeholder="director"></div>
+        </div>
+        <div class="rule-form-row">
+          <div><label for="bk-formal">Cum te adresezi</label><select id="bk-formal"><option value="">Aleg după context</option><option value="tu">Cu „tu”</option><option value="dvs">Cu „dumneavoastră”</option></select></div>
+          <div><label for="bk-acc">Contul preferat pentru trimitere</label><select id="bk-acc"></select></div>
+        </div>
+        <div><label for="bk-notes">Note (opțional)</label><input id="bk-notes" type="text" maxlength="400" autocomplete="off" placeholder="de ex. preferă mailuri scurte"></div>
+        <div class="rule-form-msg" id="bk-msg"></div>
+        <div class="rule-form-actions"><button class="btn-small primary" onclick="saveBook()">Salvează</button><button class="btn-small" onclick="resetBookForm()">Anulează</button></div>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="modal-back" id="style-modal" onclick="if(event.target===this)closeStyle()">
   <div class="modal" role="dialog" aria-label="Stil de scriere">
     <div class="modal-head">
@@ -971,6 +1001,14 @@ body[data-speaking="1"] .stop-btn { display: block; }
     <div class="modal-body">
       <div id="mail-banner"></div>
       <div class="rules-list" id="mail-list"></div>
+      <div class="rule-form" style="margin-top:10px">
+        <div class="rule-form-title">Limita de trimitere</div>
+        <div class="rule-form-row">
+          <div><label for="mf-limit">Cel mult câte mailuri trimit pe zi (1 până la 200)</label><input id="mf-limit" type="number" min="1" max="200" step="1" style="width:100%"></div>
+          <div style="align-self:end"><button class="btn-small primary" onclick="saveSendLimit()">Salvează limita</button></div>
+        </div>
+        <div class="mail-help" id="mf-limit-info"></div>
+      </div>
       <div class="rule-form" id="mail-form">
         <div class="rule-form-title" id="mail-form-title">Cont nou</div>
         <div id="mf-prov-wrap"><label for="mf-prov">Tip cont</label><select id="mf-prov" onchange="mailProvChange()"><option value="gmail">Gmail</option><option value="imap">Altă adresă (IMAP: domeniu propriu, hosting)</option></select></div>
@@ -1115,6 +1153,10 @@ body[data-speaking="1"] .stop-btn { display: block; }
     <button class="nav-btn" onclick="openMail()">
       <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>
       Conturi de e-mail
+    </button>
+    <button class="nav-btn" onclick="openBook()">
+      <svg viewBox="0 0 24 24"><path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2Z"/><circle cx="11" cy="10" r="2.5"/><path d="M6.5 17c.6-2 2.3-3 4.5-3s3.9 1 4.5 3"/><path d="M18 8h2M18 12h2M18 16h2"/></svg>
+      Agendă
     </button>
     <button class="nav-btn" onclick="openStyle()">
       <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -2495,6 +2537,88 @@ async function loadMailPanel() {
 }
 
 
+// ── Address book ──────────────────────────────────────────────────────────────
+var bookData = { contacts: [], accounts: [] }, bookEditId = null;
+async function bookCall(body) { var res = await api('/contacts', body); var d = await res.json(); if (d.error) throw new Error(d.error); bookData = d; return d; }
+function closeBook() { document.getElementById('book-modal').classList.remove('open'); }
+async function openBook() {
+  toggleSidebar(false);
+  document.getElementById('book-modal').classList.add('open');
+  document.getElementById('bk-list').innerHTML = '<div class="rules-empty">Se încarcă…</div>';
+  resetBookForm();
+  try { await bookCall({ action: 'list' }); renderBook(); fillBookAccounts(); }
+  catch(e) { document.getElementById('bk-list').innerHTML = '<div class="rules-empty">Nu pot citi agenda: ' + esc(e.message) + '</div>'; }
+}
+function fillBookAccounts() {
+  var sel = document.getElementById('bk-acc'); var keep = sel.value;
+  sel.innerHTML = '<option value="">Fără preferință</option>';
+  bookData.accounts.filter(function(a) { return a.enabled && a.can_send; }).forEach(function(a) { var o = document.createElement('option'); o.value = a.id; o.textContent = a.label; sel.appendChild(o); });
+  sel.value = keep;
+}
+function renderBook() {
+  var box = document.getElementById('bk-list'); var q = (document.getElementById('bk-q').value || '').toLowerCase().trim();
+  var list = bookData.contacts.filter(function(c) { return !q || (c.name + ' ' + c.emails.join(' ') + ' ' + c.org).toLowerCase().indexOf(q) !== -1; });
+  box.innerHTML = '';
+  if (!list.length) { box.innerHTML = '<div class="rules-empty">' + (bookData.contacts.length ? 'Nimeni nu se potrivește.' : 'Agenda e goală. Adaugă prima persoană mai jos.') + '</div>'; return; }
+  list.forEach(function(c) {
+    var row = document.createElement('div'); row.className = 'mail-acc';
+    var main = document.createElement('div'); main.className = 'mail-main';
+    var nm = document.createElement('div'); nm.className = 'mail-name'; nm.textContent = c.name + (c.role || c.org ? ' · ' + [c.role, c.org].filter(Boolean).join(', ') : '');
+    var ad = document.createElement('div'); ad.className = 'mail-addr'; ad.textContent = c.emails.join(', ') || 'fără adresă';
+    var acc = bookData.accounts.filter(function(a) { return a.id === c.preferred_account; })[0];
+    var meta = document.createElement('div'); meta.className = 'mail-note';
+    meta.textContent = [acc ? 'scrii de pe ' + acc.label : '', c.formal === 'tu' ? 'cu „tu”' : c.formal === 'dvs' ? 'cu „dumneavoastră”' : '', c.notes].filter(Boolean).join(' · ');
+    main.appendChild(nm); main.appendChild(ad); if (meta.textContent) main.appendChild(meta);
+    var act = document.createElement('div'); act.className = 'rule-actions';
+    var ed = document.createElement('button'); ed.type = 'button'; ed.textContent = '✎'; ed.title = 'Editează'; ed.setAttribute('aria-label', 'Editează');
+    var del = document.createElement('button'); del.type = 'button'; del.textContent = '🗑'; del.title = 'Șterge'; del.setAttribute('aria-label', 'Șterge');
+    ed.onclick = function() { editBook(c); };
+    del.onclick = async function() {
+      if (!confirm('Ștergi „' + c.name + '” din agendă?')) return;
+      try { await bookCall({ action: 'delete', id: c.id }); renderBook(); } catch(e) { document.getElementById('bk-msg').textContent = e.message; }
+    };
+    act.appendChild(ed); act.appendChild(del); row.appendChild(main); row.appendChild(act); box.appendChild(row);
+  });
+}
+function resetBookForm() {
+  bookEditId = null; document.getElementById('bk-form-title').textContent = 'Persoană nouă';
+  ['bk-name', 'bk-emails', 'bk-org', 'bk-role', 'bk-notes'].forEach(function(i) { document.getElementById(i).value = ''; });
+  document.getElementById('bk-formal').value = ''; document.getElementById('bk-acc').value = ''; document.getElementById('bk-msg').textContent = '';
+}
+function editBook(c) {
+  bookEditId = c.id; document.getElementById('bk-form-title').textContent = 'Editează persoana';
+  document.getElementById('bk-name').value = c.name; document.getElementById('bk-emails').value = c.emails.join(', ');
+  document.getElementById('bk-org').value = c.org; document.getElementById('bk-role').value = c.role; document.getElementById('bk-notes').value = c.notes;
+  document.getElementById('bk-formal').value = c.formal; fillBookAccounts(); document.getElementById('bk-acc').value = c.preferred_account;
+  document.getElementById('bk-msg').textContent = ''; document.getElementById('bk-name').focus();
+}
+async function saveBook() {
+  var msg = document.getElementById('bk-msg'); msg.style.color = ''; msg.textContent = '';
+  var p = { action: 'save', id: bookEditId || undefined, name: document.getElementById('bk-name').value, emails: document.getElementById('bk-emails').value,
+    org: document.getElementById('bk-org').value, role: document.getElementById('bk-role').value, notes: document.getElementById('bk-notes').value,
+    formal: document.getElementById('bk-formal').value, preferred_account: document.getElementById('bk-acc').value };
+  try { await bookCall(p); renderBook(); resetBookForm(); msg.textContent = 'Salvat.'; }
+  catch(e) { msg.style.color = 'var(--red)'; msg.textContent = e.message; }
+}
+
+// ── Daily send limit ─────────────────────────────────────────────────────────
+async function loadSendLimit() {
+  try {
+    var res = await api('/emma/settings', {}); var d = await res.json();
+    if (d.error) return;
+    document.getElementById('mf-limit').value = d.send_per_day;
+    document.getElementById('mf-limit-info').textContent = 'Azi s-au trimis ' + d.sent_today + ' din ' + d.send_per_day + '. Se resetează la miezul nopții.';
+  } catch(e) {}
+}
+async function saveSendLimit() {
+  var info = document.getElementById('mf-limit-info');
+  try {
+    var res = await api('/emma/settings', { send_per_day: parseInt(document.getElementById('mf-limit').value, 10) });
+    var d = await res.json(); if (d.error) throw new Error(d.error);
+    info.style.color = ''; info.textContent = 'Salvat: cel mult ' + d.send_per_day + ' pe zi (azi: ' + d.sent_today + ').';
+  } catch(e) { info.style.color = 'var(--red)'; info.textContent = e.message; }
+}
+
 // ── Write and send mail (Emma): Magda drafts, you edit and press Send ─────────
 async function emmaComposeFlow(text, over) {
   var body = { message: text, history: msgHistory.slice(-6) };
@@ -2528,6 +2652,26 @@ async function emmaComposeFlow(text, over) {
     hideTyping(); reply = 'Nu am putut contacta Emma.'; addMessage('assistant', reply, 'EMMA');
   }
   msgHistory.push({ role: 'assistant', content: reply });
+}
+
+// After sending: offer to remember the person and the account that was used.
+function addBookOffers(card, plan, sentTo) {
+  var wrap = document.createElement('div'); wrap.className = 'plan-footer'; wrap.style.flexWrap = 'wrap';
+  (plan.contacts || []).forEach(function(c) {
+    if (sentTo.map(function(x) { return x.toLowerCase(); }).indexOf(c.email.toLowerCase()) === -1) return;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'plan-btn';
+    var label = c.known ? c.record.name : (c.name || c.email);
+    if (c.known) {
+      if (c.record.preferred_account === plan.account.id) return;
+      b.textContent = 'Scrie-i lui ' + label + ' mereu de pe ' + plan.account.label;
+      b.onclick = async function() { b.disabled = true; try { var r = Object.assign({ action: 'save' }, c.record, { preferred_account: plan.account.id }); await bookCall(r); b.textContent = '✓ Ținut minte'; } catch(e) { b.textContent = e.message; } };
+    } else {
+      b.textContent = 'Salvează ' + label + ' în agendă (cont: ' + plan.account.label + ')';
+      b.onclick = async function() { b.disabled = true; try { await bookCall({ action: 'save', name: label, emails: [c.email], preferred_account: plan.account.id }); b.textContent = '✓ Salvat în agendă'; } catch(e) { b.textContent = e.message; } };
+    }
+    wrap.appendChild(b);
+  });
+  if (wrap.children.length) card.appendChild(wrap);
 }
 
 function makeMailCard(plan) {
@@ -2571,6 +2715,7 @@ function makeMailCard(plan) {
       if (d.error) throw new Error(d.error);
       foot.textContent = '✓ Trimis către ' + d.to.concat(d.cc || []).join(', ') + '. Mai poți trimite azi ' + d.left_today + ' mailuri.';
       warn.style.display = 'none';
+      addBookOffers(card, plan, d.to.concat(d.cc || []));
     } catch(e) {
       card.querySelectorAll('button, input, textarea').forEach(function(x) { x.disabled = false; });
       warn.style.color = 'var(--red)'; warn.textContent = 'Nu s-a trimis: ' + e.message;
@@ -2628,6 +2773,7 @@ async function openMail() {
   document.getElementById('mail-list').innerHTML = '<div class="rules-empty">Se încarcă…</div>';
   document.getElementById('mail-banner').innerHTML = '';
   resetMailForm();
+  loadSendLimit();
   try {
     var res = await api('/emma/accounts', {});
     var d = await res.json();
