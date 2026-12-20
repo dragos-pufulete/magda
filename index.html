@@ -746,6 +746,31 @@ html, body { overscroll-behavior: none; }
 @keyframes wave { 0%,100% { transform: scaleY(.45); } 50% { transform: scaleY(1.25); } }
 .orb-mini { width: 34px; height: 34px; flex-shrink: 0; }
 
+
+/* Home HUD: system status beside the orb */
+.hud { display: grid; grid-template-columns: minmax(0, 1fr) 190px minmax(0, 1fr); gap: 18px; width: 100%; align-items: center; text-align: left; }
+.hud .home-orb { margin: 0 auto; }
+.hud-col { display: flex; flex-direction: column; gap: 3px; font-family: var(--mono); font-size: 12px; max-width: 250px; width: 100%; }
+.hud-col:first-child { justify-self: end; }
+.hud-col:last-child { justify-self: start; }
+.hud-h { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin: 8px 0 3px; }
+.hud-h:first-child { margin-top: 0; }
+.hud-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.hud-row i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--green); }
+.hud-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud-row b { font-weight: 500; font-size: 11px; color: var(--green); }
+.hud-row.s-error i { background: var(--red); } .hud-row.s-error b { color: var(--red); }
+.hud-row.s-off, .hud-row.s-planned { color: var(--text3); }
+.hud-row.s-off i, .hud-row.s-planned i { background: transparent; border: 1px solid var(--text3); }
+.hud-row.s-off b, .hud-row.s-planned b { color: var(--text3); }
+.hud-brief { font-size: 14px; color: var(--text); line-height: 1.5; margin-top: -6px; }
+.hud-brief.bad { color: var(--red); }
+@media (max-width: 760px) {
+  .hud { grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+  .hud .home-orb { grid-column: 1 / -1; order: -1; }
+  .hud-col, .hud-col:first-child, .hud-col:last-child { justify-self: stretch; max-width: none; }
+}
+
 /* Home screen */
 .home { width: 100%; max-width: 1000px; margin: 0 auto; padding: 8px 0 24px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
 .home-orb { width: 190px; margin-top: 4px; }
@@ -2329,11 +2354,14 @@ function renderHome() {
   var el = document.getElementById('welcome');
   if (!el) return;
   el.innerHTML =
+    '<div class="hud"><div class="hud-col" id="hud-left"><div class="hud-h">Agenți</div><div class="hud-row s-off"><i></i><span>se verifică…</span></div></div>' +
     '<div class="home-orb"><svg class="orb" viewBox="0 0 200 200" data-state="idle" role="img" aria-label="Magda">' +
     '<circle class="o-r1" cx="100" cy="100" r="92"/><circle class="o-r2" cx="100" cy="100" r="76"/>' +
     '<circle class="o-r3" cx="100" cy="100" r="58"/><circle class="o-core" cx="100" cy="100" r="40"/>' +
     '<path class="o-wave" d="M70 100 L78 100 L84 86 L92 114 L100 80 L108 120 L116 92 L122 100 L130 100"/></svg></div>' +
+    '<div class="hud-col" id="hud-right"><div class="hud-h">Servicii și API</div><div class="hud-row s-off"><i></i><span>se verifică…</span></div></div></div>' +
     '<h2>' + homeGreeting() + '</h2>' +
+    '<div class="hud-brief" id="hud-brief"></div>' +
     '<div class="home-sub" id="home-sub"></div>' +
     '<div class="panels">' +
       '<div class="panel" data-go="Ce am de făcut astăzi?"><div class="panel-title" style="color:var(--red)"><i style="background:var(--red)"></i>Sarcini</div><div class="panel-agent">Teo · Task Execution Organizer</div><div class="panel-body" id="pn-tasks"><span class="panel-muted">Se încarcă…</span></div></div>' +
@@ -2350,6 +2378,31 @@ function renderHome() {
     p.onclick = function() { askMagda(p.getAttribute('data-go')); };
   });
   loadHome();
+  loadSystem();
+}
+
+var sysTimer = null;
+async function loadSystem() {
+  if (!sysTimer) sysTimer = setInterval(function() { if (document.getElementById('hud-left')) loadSystem(); }, 60000);
+  var L = document.getElementById('hud-left'), R = document.getElementById('hud-right');
+  if (!L || !R) return;
+  var d;
+  try { var res = await api('/system', {}); d = await res.json(); if (d.error) throw new Error(d.error); }
+  catch(e) { var b0 = document.getElementById('hud-brief'); if (b0) { b0.className = 'hud-brief bad'; b0.textContent = 'Nu pot afla starea sistemelor acum.'; } return; }
+  if (!document.getElementById('hud-left')) return;
+  var WORD = { on: 'ONLINE', error: 'EROARE', off: 'OPRIT', planned: 'PLANIFICAT' };
+  function rows(list, okWord) {
+    return list.map(function(x) { return '<div class="hud-row s-' + x.state + '"><i></i><span>' + esc(x.name) + '</span><b>' + (x.state === 'on' && okWord ? okWord : WORD[x.state]) + '</b></div>'; }).join('');
+  }
+  L.innerHTML = '<div class="hud-h">Agenți</div>' + rows(d.agents) + (d.mail.length ? '<div class="hud-h">Conturi e-mail</div>' + rows(d.mail, 'OK') : '');
+  R.innerHTML = '<div class="hud-h">Servicii și API</div>' + rows(d.services) + '<div class="hud-h">Infrastructură</div>' + rows(d.infra);
+  var all = [].concat(d.agents, d.mail, d.services, d.infra).filter(function(x) { return x.state === 'on' || x.state === 'error'; });
+  var bad = all.filter(function(x) { return x.state === 'error'; });
+  var brief = document.getElementById('hud-brief');
+  if (brief) {
+    brief.className = 'hud-brief' + (bad.length ? ' bad' : '');
+    brief.textContent = bad.length ? (all.length - bad.length) + ' din ' + all.length + ' sisteme funcționează. Nu răspund: ' + bad.map(function(x) { return x.name; }).join(', ') + '.' : 'Toate cele ' + all.length + ' sisteme funcționează.';
+  }
 }
 
 // ── Which agents answer right now ────────────────────────────────────────────
