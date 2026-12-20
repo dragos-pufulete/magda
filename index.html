@@ -2040,6 +2040,13 @@ async function dispatch(route, text) {
       }
     } else if (route.agent === 'ADA' && route.action === 'document') {
       await docFlow(text, null);
+    } else if (route.action === 'briefing') {
+      var brRes = await api('/briefing', { message: text });
+      var brData = await brRes.json();
+      hideTyping();
+      var brReply = brData.error ? 'Nu am putut face rezumatul zilei: ' + brData.error : brData.reply;
+      addMessage('assistant', brReply, null);
+      msgHistory.push({ role: 'assistant', content: brReply });
     } else if (route.action === 'personality') {
       // 2-personality. MAGDA: change how she talks (saved in memory)
       var psRes = await api('/personality', { op: 'chat', message: text });
