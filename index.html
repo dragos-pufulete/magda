@@ -216,6 +216,8 @@ body { display: grid; grid-template-columns: 260px 1fr; height: 100vh; height: 1
 .mail-row b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mail-row span { color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mail-row small { color: var(--text3); font-size: 11px; }
+.tag-urg { color: var(--red); font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin-left: 6px; }
+.tag-cat { color: var(--text3); font-size: 10.5px; margin-left: 6px; }
 
 .agent-row {
   display: flex;
@@ -1980,7 +1982,7 @@ async function dispatch(route, text) {
             }
             mine.forEach(function(m) {
               var r = document.createElement('div'); r.className = 'mail-row';
-              r.innerHTML = '<b>' + (m.unread ? '● ' : '') + esc(mailFrom(m.from)) + '</b><span>' + esc(m.subject || '(fără subiect)') + '</span>';
+              r.innerHTML = '<b>' + (m.unread ? '● ' : '') + esc(mailFrom(m.from)) + mailTag({ urgent: m.urgent, cat: m.cat }) + '</b><span>' + esc(m.subject || '(fără subiect)') + '</span>';
               box.appendChild(r);
             });
           });
@@ -2454,18 +2456,20 @@ function mailFrom(f) {
   return (m && m[1].trim()) || (m && m[2]) || String(f || '').trim();
 }
 
+var MAIL_CAT_LABEL = { raspuns: 'de răspuns', factura: 'factură', intalnire: 'termen', personal: 'personal', notificare: 'automat', newsletter: 'reclamă', sensibil: 'date de acces' };
+function mailTag(m) { return (m.urgent ? '<span class="tag-urg">urgent</span>' : '') + (m.cat && m.cat !== 'altele' && MAIL_CAT_LABEL[m.cat] ? '<span class="tag-cat">' + MAIL_CAT_LABEL[m.cat] + '</span>' : ''); }
 async function loadMailPanel() {
   var el = document.getElementById('pn-mail');
   if (!el) return;
   try {
-    var res = await api('/emma/inbox', { unread: true, max: 6, days: 3 });
+    var res = await api('/emma/inbox', { unread: true, max: 6, days: 3, classify: true });
     var d = await res.json();
     if (!document.getElementById('pn-mail')) return;
     if (d.error) { el.innerHTML = '<span class="panel-muted">Emma nu e conectată încă.</span>'; return; }
     if (!d.accounts.length) { el.innerHTML = '<span class="panel-muted">Niciun cont activ. Atinge ca să adaugi unul.</span>'; return; }
     var html = '';
     var perAcc = {};
-    d.messages.forEach(function(m) {
+    d.messages.slice().sort(function(a, b) { return (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0); }).forEach(function(m) {
       perAcc[m.account_label] = perAcc[m.account_label] || [];
       if (perAcc[m.account_label].length < 2) perAcc[m.account_label].push(m);
     });
@@ -2475,7 +2479,7 @@ async function loadMailPanel() {
       var list = perAcc[a.label] || [];
       if (!list.length) html += '<div class="mail-row"><span>Nimic necitit.</span></div>';
       list.forEach(function(m) {
-        html += '<div class="mail-row"><b>' + esc(mailFrom(m.from)) + '</b><span>' + esc(m.subject || '(fără subiect)') + '</span></div>';
+        html += '<div class="mail-row"><b>' + esc(mailFrom(m.from)) + mailTag(m) + '</b><span>' + esc(m.subject || '(fără subiect)') + '</span></div>';
       });
     });
     el.innerHTML = html;
