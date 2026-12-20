@@ -982,6 +982,10 @@ body[data-speaking="1"] .stop-btn { display: block; }
           <div><label for="mf-host">Server IMAP</label><input id="mf-host" type="text" placeholder="mail.domeniultau.ro" autocomplete="off" maxlength="253"></div>
           <div><label for="mf-user">Nume de autentificare</label><input id="mf-user" type="text" placeholder="adresa@domeniultau.ro" autocomplete="off" maxlength="120"></div>
         </div>
+        <div class="rule-form-row">
+          <div id="mf-smtp-wrap" style="display:none"><label for="mf-smtp">Server SMTP (pentru trimitere)</label><input id="mf-smtp" type="text" placeholder="mail.domeniultau.ro" autocomplete="off" maxlength="253"><select id="mf-smtp-port" style="margin-top:6px" aria-label="Port SMTP"><option value="465">Port 465 (TLS)</option><option value="587">Port 587 (STARTTLS)</option></select></div>
+          <div><label for="mf-fname">Numele cu care semnezi (opțional)</label><input id="mf-fname" type="text" placeholder="Dragoș Pufulete" autocomplete="off" maxlength="60"></div>
+        </div>
         <div class="mail-help" id="mf-imap-help" style="display:none">Portul este 993 (TLS). Parola căsuței NU se scrie aici: după ce salvezi, o adaugi doar ca secret pe Worker-ul emma. Emma deschide căsuța în mod doar-citire și nu marchează mesajele ca citite.</div>
         <div><label for="mf-note">Notă (opțional)</label><input id="mf-note" type="text" placeholder="de ex. adresa de lucru" autocomplete="off" maxlength="200"></div>
         <div class="rule-form-msg" id="mf-msg"></div>
@@ -1960,6 +1964,8 @@ async function dispatch(route, text) {
         addMessage('assistant', listReply, 'TEO', null, listData.tasks);
       }
       msgHistory.push({ role: 'assistant', content: listReply });
+    } else if (route.agent === 'EMMA' && route.action === 'email_compose') {
+      await emmaComposeFlow(text);
     } else if (route.agent === 'EMMA' && route.action === 'email') {
       var mres = await api('/emma-ask', { message: text, history: msgHistory.slice(-6) });
       var md = await mres.json();
@@ -2489,6 +2495,90 @@ async function loadMailPanel() {
 }
 
 
+// ── Write and send mail (Emma): Magda drafts, you edit and press Send ─────────
+async function emmaComposeFlow(text, over) {
+  var body = { message: text, history: msgHistory.slice(-6) };
+  if (over) for (var k in over) body[k] = over[k];
+  var reply;
+  try {
+    var res = await api('/emma/compose', body);
+    var d = await res.json();
+    hideTyping();
+    if (d.error) { reply = d.error; addMessage('assistant', reply, 'EMMA'); }
+    else if (d.question) {
+      reply = d.question;
+      var card = document.createElement('div'); card.className = 'plan-card doc-card';
+      var foot = document.createElement('div'); foot.className = 'plan-footer';
+      d.options.forEach(function(o) {
+        var b = document.createElement('button'); b.className = 'plan-btn approve'; b.type = 'button'; b.textContent = o.label;
+        b.onclick = function() {
+          foot.querySelectorAll('button').forEach(function(x) { x.disabled = true; });
+          showTyping();
+          emmaComposeFlow(text, { params: d.params, mail_ref: o.mail_ref, account_id: o.account_id });
+        };
+        foot.appendChild(b);
+      });
+      card.appendChild(foot);
+      addMessage('assistant', reply, 'EMMA', null, null, null, null, null, null, null, null, null, card);
+    } else {
+      reply = 'Am scris o ciornă. Citește-o, schimb-o dacă vrei și apasă Trimite. Până atunci nu pleacă nimic.';
+      addMessage('assistant', reply, 'EMMA', null, null, null, null, null, null, null, null, null, makeMailCard(d.plan));
+    }
+  } catch(e) {
+    hideTyping(); reply = 'Nu am putut contacta Emma.'; addMessage('assistant', reply, 'EMMA');
+  }
+  msgHistory.push({ role: 'assistant', content: reply });
+}
+
+function makeMailCard(plan) {
+  var card = document.createElement('div'); card.className = 'plan-card doc-card';
+  function line(label, el) { var w = document.createElement('div'); var lb = document.createElement('label'); lb.textContent = label; w.appendChild(lb); w.appendChild(el); return w; }
+  var head = document.createElement('div'); head.className = 'plan-header';
+  head.textContent = '✉️ ' + (plan.reply ? 'Răspuns' : 'Mail nou') + ' · de pe ' + plan.account.label + ' (' + plan.account.from + ')';
+  card.appendChild(head);
+  if (plan.reply) {
+    var q = document.createElement('div'); q.className = 'doc-sub';
+    q.textContent = 'Răspunzi lui ' + plan.reply.from + ': „' + plan.reply.subject + '” · ' + plan.reply.snippet + (plan.reply.snippet.length >= 400 ? '…' : '');
+    card.appendChild(q);
+  }
+  var miss = document.createElement('div'); miss.className = 'doc-miss';
+  var to = document.createElement('input'); to.type = 'text'; to.value = plan.to.join(', '); to.autocomplete = 'off';
+  var cc = document.createElement('input'); cc.type = 'text'; cc.value = plan.cc.join(', '); cc.autocomplete = 'off'; cc.placeholder = 'opțional';
+  var sub = document.createElement('input'); sub.type = 'text'; sub.value = plan.subject; sub.maxLength = 300; sub.autocomplete = 'off';
+  var bodyEl = document.createElement('textarea'); bodyEl.value = plan.body; bodyEl.rows = 10; bodyEl.maxLength = 15000;
+  bodyEl.style.cssText = 'width:100%;box-sizing:border-box;font:inherit;font-size:13.5px;padding:8px;border-radius:8px;border:1px solid var(--border2);background:var(--bg);color:var(--text)';
+  miss.appendChild(line('Către (separate prin virgulă)', to)); miss.appendChild(line('Copie (Cc)', cc)); miss.appendChild(line('Subiect', sub)); miss.appendChild(line('Mesaj', bodyEl));
+  card.appendChild(miss);
+  var warn = document.createElement('div'); warn.className = 'doc-warn'; warn.style.display = 'none'; card.appendChild(warn);
+  var foot = document.createElement('div'); foot.className = 'plan-footer';
+  var send = document.createElement('button'); send.className = 'plan-btn approve'; send.type = 'button'; send.textContent = 'Trimite';
+  var drop = document.createElement('button'); drop.className = 'plan-btn'; drop.type = 'button'; drop.textContent = 'Renunță';
+  foot.appendChild(send); foot.appendChild(drop); card.appendChild(foot);
+  function split(s) { return s.split(/[,;]+/).map(function(x) { return x.trim(); }).filter(Boolean); }
+  function check() { var n = (bodyEl.value.match(/\[de completat/g) || []).length; warn.style.display = n ? '' : 'none'; warn.textContent = n ? 'Mai ai ' + n + ' parte(a/i) „[de completat: …]” în mesaj. Completeaz-o înainte de a trimite.' : ''; return n; }
+  bodyEl.oninput = check; check();
+  drop.onclick = function() { card.querySelectorAll('button, input, textarea').forEach(function(x) { x.disabled = true; }); foot.textContent = 'Renunțat. Nu s-a trimis nimic.'; };
+  send.onclick = async function() {
+    if (check()) return;
+    var toL = split(to.value);
+    if (!toL.length) { warn.style.display = ''; warn.textContent = 'Spune cui trimit.'; return; }
+    if (!confirm('Trimit mailul către ' + toL.join(', ') + '?')) return;
+    card.querySelectorAll('button, input, textarea').forEach(function(x) { x.disabled = true; });
+    warn.style.display = ''; warn.style.color = ''; warn.textContent = 'Se trimite…';
+    try {
+      var res = await api('/emma/send', { confirmed: true, account: plan.account.id, to: toL, cc: split(cc.value), subject: sub.value, text: bodyEl.value, refs: plan.refs || {} });
+      var d = await res.json();
+      if (d.error) throw new Error(d.error);
+      foot.textContent = '✓ Trimis către ' + d.to.concat(d.cc || []).join(', ') + '. Mai poți trimite azi ' + d.left_today + ' mailuri.';
+      warn.style.display = 'none';
+    } catch(e) {
+      card.querySelectorAll('button, input, textarea').forEach(function(x) { x.disabled = false; });
+      warn.style.color = 'var(--red)'; warn.textContent = 'Nu s-a trimis: ' + e.message;
+    }
+  };
+  return card;
+}
+
 // ── Writing style guides (per document type) ──────────────────────────────────
 async function styleCall(body) {
   var res = await api('/ada/style', body);
@@ -2584,6 +2674,17 @@ function renderMailAccs() {
       '<div class="mail-note">' + (a.provider === 'imap' ? 'IMAP · ' + esc(a.host || '') : 'Gmail') + ' · secret: ' + esc(a.secret_name) + '</div></div>' +
       '<div class="rule-actions"><button type="button" title="Editează" aria-label="Editează">✎</button></div>' +
       '<label class="sw" title="Pornit / oprit"><input type="checkbox" aria-label="Cont activ"' + (a.enabled ? ' checked' : '') + '><span></span></label>';
+    var sendBox = document.createElement('div'); sendBox.className = 'mail-note';
+    var needSmtp = a.provider === 'imap' && !a.smtp_host;
+    var needTok = a.provider !== 'imap' && a.send_secret === false;
+    var sl = document.createElement('label'); sl.style.cssText = 'display:inline-flex;gap:6px;align-items:center;cursor:pointer';
+    var sc = document.createElement('input'); sc.type = 'checkbox'; sc.checked = !!a.can_send; sc.disabled = !a.enabled || needSmtp;
+    sl.appendChild(sc); sl.appendChild(document.createTextNode(' Poate trimite mailuri'));
+    sendBox.appendChild(sl);
+    var hint = needSmtp ? ' · adaugă serverul SMTP (✎)' : needTok ? ' · lipsește secretul ' + a.send_secret_name + ' pe emma' : a.can_send ? ' · Magda scrie ciorne, tu apeși Trimite' : '';
+    if (hint) { var hs = document.createElement('span'); hs.textContent = hint; sendBox.appendChild(hs); }
+    row.querySelector('.mail-main').appendChild(sendBox);
+    sc.onchange = function() { toggleMailSend(a, sc); };
     row.querySelector('.rule-actions button').onclick = function() { editMailAcc(a); };
     row.querySelector('.sw input').onchange = function() { toggleMailAcc(a, this); };
     box.appendChild(row);
@@ -2603,16 +2704,32 @@ async function toggleMailAcc(a, input) {
   }
 }
 
+async function toggleMailSend(a, input) {
+  if (input.checked && !confirm('Pornești trimiterea de mailuri de pe „' + a.label + '”? Magda doar scrie ciorne; nimic nu pleacă fără să apeși Trimite pe card.')) { input.checked = false; return; }
+  input.disabled = true;
+  try {
+    var res = await api('/emma/account-send', { id: a.id, can_send: input.checked });
+    var d = await res.json();
+    if (d.error) throw new Error(d.error);
+    mailAccs = d.accounts; renderMailAccs(); refreshMailStatus();
+  } catch(e) {
+    input.checked = !input.checked; input.disabled = false;
+    document.getElementById('mf-msg').textContent = 'Nu am putut schimba: ' + e.message;
+  }
+}
+
 var mailEditId = null;
 function mailProvChange() {
   var imap = document.getElementById('mf-prov').value === 'imap';
   document.getElementById('mf-imap').style.display = imap ? '' : 'none';
   document.getElementById('mf-imap-help').style.display = imap ? '' : 'none';
+  document.getElementById('mf-smtp-wrap').style.display = imap ? '' : 'none';
 }
 function resetMailForm() {
   mailEditId = null;
   document.getElementById('mail-form-title').textContent = 'Cont nou';
-  ['mf-label', 'mf-ref', 'mf-note', 'mf-host', 'mf-user'].forEach(function(i) { document.getElementById(i).value = ''; });
+  ['mf-label', 'mf-ref', 'mf-note', 'mf-host', 'mf-user', 'mf-smtp', 'mf-fname'].forEach(function(i) { document.getElementById(i).value = ''; });
+  document.getElementById('mf-smtp-port').value = '465';
   document.getElementById('mf-prov').value = 'gmail';
   document.getElementById('mf-prov-wrap').style.display = '';
   document.getElementById('mf-ref-wrap').style.display = '';
@@ -2629,6 +2746,9 @@ function editMailAcc(a) {
   document.getElementById('mf-prov').value = a.provider || 'gmail';
   document.getElementById('mf-host').value = a.host || '';
   document.getElementById('mf-user').value = a.user || '';
+  document.getElementById('mf-smtp').value = a.smtp_host || '';
+  document.getElementById('mf-smtp-port').value = String(a.smtp_port === 587 ? 587 : 465);
+  document.getElementById('mf-fname').value = a.from_name || '';
   mailProvChange();
   document.getElementById('mf-msg').textContent = '';
   document.getElementById('mf-label').focus();
@@ -2638,7 +2758,8 @@ async function saveMailAcc() {
   msg.style.color = ''; msg.textContent = '';
   var prov = document.getElementById('mf-prov').value;
   var payload = { label: document.getElementById('mf-label').value, note: document.getElementById('mf-note').value };
-  if (prov === 'imap') { payload.host = document.getElementById('mf-host').value; payload.user = document.getElementById('mf-user').value; }
+  payload.from_name = document.getElementById('mf-fname').value;
+  if (prov === 'imap') { payload.host = document.getElementById('mf-host').value; payload.user = document.getElementById('mf-user').value; payload.smtp_host = document.getElementById('mf-smtp').value; payload.smtp_port = parseInt(document.getElementById('mf-smtp-port').value, 10); }
   if (mailEditId) payload.id = mailEditId; else { payload.ref = document.getElementById('mf-ref').value; payload.provider = prov; }
   try {
     var res = await api('/emma/account-save', payload);
