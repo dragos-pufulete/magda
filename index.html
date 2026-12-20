@@ -951,6 +951,15 @@ body[data-speaking="1"] .stop-btn { display: block; }
 </div>
 
 
+<div class="modal-back" id="style-modal" onclick="if(event.target===this)closeStyle()">
+  <div class="modal" role="dialog" aria-label="Stil de scriere">
+    <div class="modal-head">
+      <div><h3>Stil de scriere</h3><p>Pentru fiecare tip de document, Ada ține un ghid scurt despre cum scrii tu, făcut din exemplele tale. Îl poți corecta; un ghid corectat de tine nu se mai rescrie singur.</p></div>
+      <button class="modal-x" onclick="closeStyle()" aria-label="Închide">✕</button>
+    </div>
+    <div class="modal-body"><div id="style-list"></div><div class="rule-form-msg" id="style-msg"></div></div>
+  </div>
+</div>
 <div class="modal-back" id="mail-modal" onclick="if(event.target===this)closeMail()">
   <div class="modal" role="dialog" aria-label="Conturi de e-mail">
     <div class="modal-head">
@@ -1100,6 +1109,10 @@ body[data-speaking="1"] .stop-btn { display: block; }
     <button class="nav-btn" onclick="openMail()">
       <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>
       Conturi de e-mail
+    </button>
+    <button class="nav-btn" onclick="openStyle()">
+      <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      Stil de scriere
     </button>
     <button class="nav-btn" onclick="briefing()">
       <svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
@@ -2471,6 +2484,50 @@ async function loadMailPanel() {
   }
 }
 
+
+// ── Writing style guides (per document type) ──────────────────────────────────
+async function styleCall(body) {
+  var res = await api('/ada/style', body);
+  var d = await res.json();
+  if (d.error) throw new Error(d.error);
+  return d;
+}
+function closeStyle() { document.getElementById('style-modal').classList.remove('open'); }
+async function openStyle() {
+  toggleSidebar(false);
+  document.getElementById('style-modal').classList.add('open');
+  document.getElementById('style-msg').textContent = '';
+  var box = document.getElementById('style-list');
+  box.innerHTML = '<div class="rules-empty">Se încarcă…</div>';
+  try { renderStyles(await styleCall({ action: 'list' })); }
+  catch(e) { box.innerHTML = '<div class="rules-empty">Nu pot citi ghidurile: ' + esc(e.message) + '</div>'; }
+}
+function renderStyles(d) {
+  var box = document.getElementById('style-list');
+  if (!d.styles.length) { box.innerHTML = '<div class="rules-empty">Încă nu ai exemple în folderul Exemple din Drive. Pune acolo documente scrise de tine și Ada va învăța stilul.</div>'; return; }
+  box.innerHTML = '';
+  d.styles.forEach(function(s) {
+    var w = document.createElement('div'); w.className = 'rule-form'; w.style.marginBottom = '12px';
+    var t = document.createElement('div'); t.className = 'rule-form-title';
+    t.textContent = s.type + (s.edited ? ' · corectat de tine' : s.text ? ' · scris de Ada' : ' · încă fără ghid') + ' · ' + s.examples + ' exemple';
+    var ta = document.createElement('textarea'); ta.rows = 7; ta.maxLength = 1400; ta.value = s.text || '';
+    ta.placeholder = 'Încă nu există. Se face singur la prima cerere de acest tip, sau apasă „Scrie din exemple”.';
+    ta.style.cssText = 'width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:8px;border-radius:8px;border:1px solid var(--border2);background:var(--bg);color:var(--text)';
+    var a = document.createElement('div'); a.className = 'rule-form-actions';
+    var sv = document.createElement('button'); sv.className = 'btn-small primary'; sv.textContent = 'Salvează';
+    var rb = document.createElement('button'); rb.className = 'btn-small'; rb.textContent = s.examples ? 'Scrie din exemple' : 'Fără exemple';
+    if (!s.examples) rb.disabled = true;
+    var msg = document.getElementById('style-msg');
+    sv.onclick = async function() { try { msg.style.color = ''; msg.textContent = 'Se salvează…'; renderStyles(await styleCall({ action: 'save', type: s.type, text: ta.value })); document.getElementById('style-msg').textContent = 'Salvat.'; } catch(e) { msg.style.color = 'var(--red)'; msg.textContent = e.message; } };
+    rb.onclick = async function() {
+      if (s.edited && !confirm('Ghidul tău corectat va fi înlocuit. Continui?')) return;
+      try { msg.style.color = ''; msg.textContent = 'Ada citește exemplele…'; renderStyles(await styleCall({ action: 'rebuild', type: s.type })); document.getElementById('style-msg').textContent = 'Ghid nou scris din exemple.'; } catch(e) { msg.style.color = 'var(--red)'; msg.textContent = e.message; }
+    };
+    a.appendChild(sv); a.appendChild(rb);
+    w.appendChild(t); w.appendChild(ta); w.appendChild(a); box.appendChild(w);
+  });
+}
+
 async function openMail() {
   toggleSidebar(false);
   document.getElementById('mail-modal').classList.add('open');
@@ -3452,6 +3509,11 @@ function makeDocCard(plan) {
   sub.textContent = how + (plan.sources.length ? ' Surse: ' + plan.sources.join(', ') + '.' : '');
   card.appendChild(sub);
 
+  if (plan.style && (plan.style.used || plan.style.polished)) {
+    var sl = document.createElement('div'); sl.className = 'doc-sub';
+    sl.textContent = '✍️ ' + (plan.style.used ? 'Scris după ghidul tău de stil pentru „' + plan.doc_type + '”' : 'Fără ghid de stil') + (plan.style.polished ? ', apoi rafinat într-o a doua trecere (faptele neschimbate).' : '.');
+    card.appendChild(sl);
+  }
   if (plan.mail) {
     var ml = document.createElement('div'); ml.className = 'doc-sub';
     var mt = '✉️ Din mailul „' + plan.mail.subject + '” (' + plan.mail.account_label + (plan.mail.from ? ', de la ' + plan.mail.from : '') + ').';
